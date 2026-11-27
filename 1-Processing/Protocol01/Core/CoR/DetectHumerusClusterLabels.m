@@ -13,7 +13,7 @@
 %                (Cluster_{R/L}A_01-05), others with an older marker-set
 %                naming — same discrepancy already handled for the
 %                multi-patient data-availability report, see
-%                Multi/Core/ComputeDataAvailability.m (clusterStatusHumerus)
+%                Multi/Traitement/ComputeDataAvailability.m (clusterStatusHumerus)
 %                — this function reuses the SAME detection principle
 %                (current -> legacy 'H' -> legacy 'EOS', movement-based
 %                tie-break) but returns actual marker LABELS usable for a
@@ -98,7 +98,7 @@ end
 
 % -------------------------------------------------------------------------
 function tf = markerIsMoving(traj)
-% Same "variation" principle as Multi/Core/ComputeDataAvailability.m :
+% Same "variation" principle as Multi/Traitement/ComputeDataAvailability.m :
 % a marker counts as genuinely tracked if its trajectory shows real
 % movement across the trial, not stuck at a constant (frozen) position.
 tf = false;

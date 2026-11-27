@@ -12,7 +12,7 @@
 %                Isometric1-2 (Calibration4 has no alias). Single source of
 %                truth for this mapping, shared by every Core/CoR function
 %                that looks up a calibration trial by name (previously only
-%                known to Multi/Core/ComputeDataAvailability.m, which has
+%                known to Multi/Traitement/ComputeDataAvailability.m, which has
 %                its own copy for its own reporting purposes and is left
 %                untouched here).
 % -------------------------------------------------------------------------

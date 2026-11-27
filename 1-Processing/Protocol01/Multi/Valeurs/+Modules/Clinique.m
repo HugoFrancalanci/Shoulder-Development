@@ -1,0 +1,574 @@
+% Author     :   H. Francalanci
+%                Biomechanics and Translational Research in Surgery Group
+%                University of Geneva
+% Date       :   November 2026
+% -------------------------------------------------------------------------
+% Description:   Module « Clinique » (paquet Modules) de l'étape 2 (Multi/PLAN_REFONTE.md,
+%                phase 2) : code de l'ancienne ComputeClinicalContributionsFromDatabase.m
+%                (en-tête de cette fonction pour le détail du calcul et des
+%                sorties), coupé en deux sans changement :
+%                  Modules.Clinique.epaule(D, ...) : lignes d'une épaule (corps de la
+%                    boucle sur la base), appelée par ComputeShoulderValues ;
+%                  Modules.Clinique.cohorte(P, ...) : sorties de la cohorte (calculs
+%                    sur toutes les épaules, Excel, figures) à partir des
+%                    parties concaténées (MergeParts).
+%                Le nom du module est celui de la source dans resultats.csv.
+% -------------------------------------------------------------------------
+% This work is licensed under the Creative Commons Attribution -
+% NonCommercial 4.0 International License. To view a copy of this license,
+% visit http://creativecommons.org/licenses/by-nc/4.0/ or send a letter to
+% Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
+% -------------------------------------------------------------------------
+
+classdef Clinique
+methods (Static)
+
+    function P = epaule(D, Opts)
+    % Lignes de résultats des épaules de D (struct Database d'un fichier,
+    % une épaule en stockage par projet) : corps de l'ancienne boucle
+    % de ComputeClinicalContributionsFromDatabase.m, sans changement
+    if nargin < 2 || isempty(Opts), Opts = struct(); end
+    if ~isfield(Opts, 'AsymptomaticSelection'), Opts.AsymptomaticSelection = {}; end
+    if ~isfield(Opts, 'Export') || isempty(Opts.Export), Opts.Export = true; end
+    if ~isfield(Opts, 'Plot')   || isempty(Opts.Plot),   Opts.Plot   = true; end
+
+    % -------------------------------------------------------------------------
+    % BOUCLE PATIENTS (depuis Database, pas depuis PatientSelection/C3D)
+    % -------------------------------------------------------------------------
+    Results = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, ...
+        'HT_PRE_deg', {}, 'GH_PRE_deg', {}, ...
+        'ST_PRE_deg', {}, 'TX_PRE_deg', {}, ...
+        'HT_POST_deg', {}, 'GH_POST_deg', {}, ...
+        'ST_POST_deg', {}, 'TX_POST_deg', {}, ...
+        'HT_PRE_max_deg', {}, 'GH_PRE_max_deg', {}, 'ST_PRE_max_deg', {}, ...
+        'HT_POST_max_deg', {}, 'GH_POST_max_deg', {}, 'ST_POST_max_deg', {}, ...
+        'TXlat_PRE_deg', {}, 'TXlat_POST_deg', {}, ...
+        'Cycle_PRE', {}, 'Cycle_POST', {}, 'CycleAlert_PRE', {}, 'CycleAlert_POST', {});
+    % Pas de pic pour le thorax : max |angle| n'a pas de sens quand la flexion
+    % passe par zéro (il mélange la flexion au repos et l'extension au pic) ;
+    % le thorax est décrit par son ROM (signal signé) et la flexion signée
+    % (ComputePostureFromDatabase.m)
+    % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
+    % plus de TX (flexion / extension) : en scaption, c'est surtout par
+    % l'inclinaison latérale que le tronc compense. Hors pourcentages
+    % (amplitude du signal signé, indépendante du sens).
+
+    % Courbes angle vs % cycle
+    Curves = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, ...
+        'HT_PRE', {}, 'HT_POST', {}, 'GH_PRE', {}, 'GH_POST', {}, 'ST_PRE', {}, 'ST_POST', {}, ...
+        'TX_PRE', {}, 'TX_POST', {});
+
+    % Courbes des épaules asymptomatiques (côté controlatéral, une seule
+    % session par épaule - voir AsymptomaticSelection dans userCommands_Multi.m).
+    % Condition 'ASYM' : mêmes champs que Curves.
+    AsymResults = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, 'Condition', {});
+    AsymCurves  = struct('PatientID', {}, 'Side', {}, 'Task', {});
+
+    conditions = {'PRE', 'POST'};
+
+    for iP = 1:numel(D)
+        d = D(iP);
+        if isempty(d.Numero)
+            continue; % ligne pré-allouée jamais remplie (patient introuvable/erreur aux deux conditions)
+        end
+
+        for iC = 1:numel(conditions)
+            condition = conditions{iC};
+            if ~isfield(d, condition) || ~isstruct(d.(condition)) || ~isfield(d.(condition), 'Trial')
+                continue; % cette condition n'a pas été traitée avec succès pour ce patient
+            end
+            Trial = d.(condition).Trial;
+
+            Contrib = ComputeClinicalContributions(Trial);
+
+            for iS = 1:length(Contrib)
+                c = Contrib(iS);
+                if ~ismember(c.side, d.Side), continue; end
+
+                % Cle Numero+Side+Task (Task en plus depuis l'ajout d'ANALYTIC1 :
+                % sinon ANALYTIC1 et ANALYTIC2 fusionneraient dans la meme ligne).
+                ri = find([Results.Numero] == d.Numero & strcmp({Results.Side}, c.side) & strcmp({Results.Task}, c.task), 1);
+                if isempty(ri)
+                    ri = length(Results) + 1;
+                    Results(ri).Numero       = d.Numero;
+                    Results(ri).PatientID    = d.PatientID;
+                    Results(ri).Side         = c.side;
+                    Results(ri).Task         = c.task;
+                    Results(ri).HT_PRE_deg   = NaN; Results(ri).HT_POST_deg  = NaN;
+                    Results(ri).GH_PRE_deg   = NaN; Results(ri).GH_POST_deg  = NaN;
+                    Results(ri).ST_PRE_deg   = NaN; Results(ri).ST_POST_deg  = NaN;
+                    Results(ri).TX_PRE_deg   = NaN; Results(ri).TX_POST_deg  = NaN;
+                    Results(ri).HT_PRE_max_deg = NaN; Results(ri).HT_POST_max_deg = NaN;
+                    Results(ri).GH_PRE_max_deg = NaN; Results(ri).GH_POST_max_deg = NaN;
+                    Results(ri).ST_PRE_max_deg = NaN; Results(ri).ST_POST_max_deg = NaN;
+                    Results(ri).TXlat_PRE_deg  = NaN; Results(ri).TXlat_POST_deg  = NaN;
+                    Results(ri).Cycle_PRE      = NaN; Results(ri).Cycle_POST      = NaN;
+                    Results(ri).CycleAlert_PRE = '';  Results(ri).CycleAlert_POST = '';
+                end
+
+                Results(ri).(['HT_', condition, '_deg']) = c.HT_range;
+                Results(ri).(['GH_', condition, '_deg']) = c.GH_range;
+                Results(ri).(['ST_', condition, '_deg']) = c.ST_range;
+                Results(ri).(['TX_', condition, '_deg']) = c.TX_range;
+
+                Results(ri).(['HT_', condition, '_max_deg']) = c.HT_max;
+                Results(ri).(['GH_', condition, '_max_deg']) = c.GH_max;
+                Results(ri).(['ST_', condition, '_max_deg']) = c.ST_max;
+                Results(ri).(['TXlat_', condition, '_deg'])  = c.TXlat_range;
+                Results(ri).(['Cycle_', condition])      = c.cycleIdx;
+                Results(ri).(['CycleAlert_', condition]) = c.cycleAlert;
+                if ~isempty(c.cycleAlert)
+                    fprintf('Alerte cycle (%s) : n°%d %s %s %s : %s\n', 'clinique', d.Numero, c.side, c.task, condition, c.cycleAlert);
+                end
+
+                if length(Curves) < ri
+                    Curves(ri).Numero    = d.Numero;
+                    Curves(ri).PatientID = d.PatientID;
+                    Curves(ri).Side      = c.side;
+                    Curves(ri).Task      = c.task;
+                end
+                Curves(ri).(['HT_', condition]) = c.HT_curve;
+                Curves(ri).(['GH_', condition]) = c.GH_curve;
+                Curves(ri).(['ST_', condition]) = c.ST_curve;
+                Curves(ri).(['TX_', condition]) = c.TX_curve;
+            end
+
+            % Épaule asymptomatique de ce patient à cette condition ?
+            asymSide = findAsymptomaticSide(Opts.AsymptomaticSelection, d, condition);
+            for iS = 1:length(Contrib)
+                c = Contrib(iS);
+                if ~strcmp(c.side, asymSide), continue; end
+                ai = length(AsymCurves) + 1;
+                AsymResults(ai).Numero    = d.Numero;
+                AsymResults(ai).PatientID = d.PatientID;
+                AsymResults(ai).Side      = c.side;
+                AsymResults(ai).Task      = c.task;
+                AsymResults(ai).Condition = condition;
+                AsymResults(ai).HT_ASYM_deg     = c.HT_range;
+                AsymResults(ai).GH_ASYM_deg     = c.GH_range;
+                AsymResults(ai).ST_ASYM_deg     = c.ST_range;
+                AsymResults(ai).TX_ASYM_deg     = c.TX_range;
+                AsymResults(ai).HT_ASYM_max_deg = c.HT_max;
+                AsymResults(ai).GH_ASYM_max_deg = c.GH_max;
+                AsymResults(ai).ST_ASYM_max_deg = c.ST_max;
+                AsymResults(ai).TXlat_ASYM_deg  = c.TXlat_range;
+                AsymResults(ai).Cycle_ASYM      = c.cycleIdx;
+                AsymResults(ai).CycleAlert_ASYM = c.cycleAlert;
+                if ~isempty(c.cycleAlert)
+                    fprintf('Alerte cycle (%s) : n°%d %s %s ASYM (%s) : %s\n', 'clinique', d.Numero, c.side, c.task, condition, c.cycleAlert);
+                end
+                AsymCurves(ai).PatientID = d.PatientID;
+                AsymCurves(ai).Side      = c.side;
+                AsymCurves(ai).Task      = c.task;
+                AsymCurves(ai).Numero    = d.Numero;
+                AsymCurves(ai).Condition = condition;
+                AsymCurves(ai).HT_ASYM   = c.HT_curve;
+                AsymCurves(ai).GH_ASYM   = c.GH_curve;
+                AsymCurves(ai).ST_ASYM   = c.ST_curve;
+                AsymCurves(ai).TX_ASYM   = c.TX_curve;
+            end
+        end
+    end
+    P = struct('nEpaules', numel(D), 'Results', {Results}, 'AsymResults', {AsymResults}, 'Curves', {Curves}, 'AsymCurves', {AsymCurves});
+    end
+
+    function [Results, AsymResults, Curves, AsymCurves] = cohorte(P, OutputFile, ResultsFolder, Opts)
+    % Toutes les épaules (P = parties des épaules concaténées, MergeParts) :
+    % calculs de cohorte, Excel et figures de l'ancienne
+    % ComputeClinicalContributionsFromDatabase.m, sans changement
+    if nargin < 3, ResultsFolder = ''; end
+    if nargin < 4 || isempty(Opts), Opts = struct(); end
+    if ~isfield(Opts, 'AsymptomaticSelection'), Opts.AsymptomaticSelection = {}; end
+    if ~isfield(Opts, 'Export') || isempty(Opts.Export), Opts.Export = true; end
+    if ~isfield(Opts, 'Plot')   || isempty(Opts.Plot),   Opts.Plot   = true; end
+
+    % -------------------------------------------------------------------------
+    % BOUCLE PATIENTS (depuis Database, pas depuis PatientSelection/C3D)
+    % -------------------------------------------------------------------------
+    Results = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, ...
+        'HT_PRE_deg', {}, 'GH_PRE_deg', {}, ...
+        'ST_PRE_deg', {}, 'TX_PRE_deg', {}, ...
+        'HT_POST_deg', {}, 'GH_POST_deg', {}, ...
+        'ST_POST_deg', {}, 'TX_POST_deg', {}, ...
+        'HT_PRE_max_deg', {}, 'GH_PRE_max_deg', {}, 'ST_PRE_max_deg', {}, ...
+        'HT_POST_max_deg', {}, 'GH_POST_max_deg', {}, 'ST_POST_max_deg', {}, ...
+        'TXlat_PRE_deg', {}, 'TXlat_POST_deg', {}, ...
+        'Cycle_PRE', {}, 'Cycle_POST', {}, 'CycleAlert_PRE', {}, 'CycleAlert_POST', {});
+    % Pas de pic pour le thorax : max |angle| n'a pas de sens quand la flexion
+    % passe par zéro (il mélange la flexion au repos et l'extension au pic) ;
+    % le thorax est décrit par son ROM (signal signé) et la flexion signée
+    % (ComputePostureFromDatabase.m)
+    % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
+    % plus de TX (flexion / extension) : en scaption, c'est surtout par
+    % l'inclinaison latérale que le tronc compense. Hors pourcentages
+    % (amplitude du signal signé, indépendante du sens).
+
+    % Courbes angle vs % cycle
+    Curves = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, ...
+        'HT_PRE', {}, 'HT_POST', {}, 'GH_PRE', {}, 'GH_POST', {}, 'ST_PRE', {}, 'ST_POST', {}, ...
+        'TX_PRE', {}, 'TX_POST', {});
+
+    % Courbes des épaules asymptomatiques (côté controlatéral, une seule
+    % session par épaule - voir AsymptomaticSelection dans userCommands_Multi.m).
+    % Condition 'ASYM' : mêmes champs que Curves.
+    AsymResults = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, 'Condition', {});
+    AsymCurves  = struct('PatientID', {}, 'Side', {}, 'Task', {});
+
+    conditions = {'PRE', 'POST'};
+
+    Results = P.Results;
+    AsymResults = P.AsymResults;
+    Curves = P.Curves;
+    AsymCurves = P.AsymCurves;
+    totalPatients = P.nEpaules; %#ok<NASGU>
+    disp(['Patients dans la base : ', num2str(totalPatients)]);
+    if ~isempty(Opts.AsymptomaticSelection)
+        disp(['Épaules asymptomatiques retrouvées : ', num2str(numel(unique(strcat({AsymCurves.PatientID}, {AsymCurves.Side})))), ...
+              ' / ', num2str(size(Opts.AsymptomaticSelection, 1))]);
+    end
+
+    % -------------------------------------------------------------------------
+    % EXPORT EXCEL
+    % -------------------------------------------------------------------------
+    if ~Opts.Export
+        % Pas d'export (sorties seulement)
+    elseif ~isempty(Results)
+        T = struct2table(Results);
+        if isfile(OutputFile), delete(OutputFile); end
+        writetable(T, OutputFile, 'Sheet', 'Clinical_Contributions');
+        if ~isempty(AsymResults)
+            writetable(struct2table(AsymResults), OutputFile, 'Sheet', 'Clinical_Asymptomatic');
+        end
+        disp(' ');
+        disp(['Excel exporté : ', OutputFile]);
+    else
+        disp(' ');
+        disp('Aucune donnée à exporter.');
+    end
+
+    if Opts.Plot
+        PlotHTContributionsCurves(Curves, AsymCurves);
+    end
+
+    if ~isempty(ResultsFolder) && isfolder(ResultsFolder)
+        cd(ResultsFolder);
+    end
+
+    end
+
+end
+end
+
+% =========================================================================
+%  EPAULE ASYMPTOMATIQUE (voir AsymptomaticSelection, userCommands_Multi.m)
+% =========================================================================
+% Côté asymptomatique ('R'/'L') du patient d pour cette condition, '' si
+% aucun. Correspondance sur l'ID, la condition, un côté différent du côté
+% analysé (lève l'ambiguïté des patients présents sur 2 lignes, un côté
+% chacune) et la date de session (début du nom du dossier de session).
+function asymSide = findAsymptomaticSide(AsymSel, d, condition)
+asymSide = '';
+for k = 1:size(AsymSel, 1)
+    if ~strcmp(num2str(AsymSel{k, 1}), num2str(d.PatientID)), continue; end
+    if ~strcmp(AsymSel{k, 3}, condition), continue; end
+    if ismember(AsymSel{k, 2}, d.Side), continue; end
+    [~, sessName] = fileparts(d.(condition).Date);
+    if ~startsWith(sessName, AsymSel{k, 4}), continue; end
+    asymSide = AsymSel{k, 2};
+    return;
+end
+end
+
+
+% =========================================================================
+%  DECOMPOSITION HT/GH/ST/TX (ex-Multi/Core/ComputeHTContributions.m,
+%  renommée ComputeClinicalContributions, fusionnée ici - pour centraliser
+%  en une seule fonction)
+% =========================================================================
+%
+% Decompose the humerothoracic (HT) range of motion into glenohumeral (GH),
+% scapulothoracic (ST) and thoracic (TX) sub-contributions, in degrees and
+% in % of HT range. Same DOF/joint convention as the "Clinical analysis
+% (euler)" table in Protocol01/IO/ExportKinematicsSummary.m (Tableau 2) -
+% same DOF/joint convention on purpose (same clinical-literature reference) ;
+% the VALUES differ since October 2026 (selected cycle here, BestCycle.m,
+% cycle average in ExportKinematicsSummary).
+%
+% ANALYTIC1 (sagittal elevation) and ANALYTIC2 (coronal elevation) are both
+% uniplanar movements, which ensures a coherent GH/ST/TX decomposition of
+% the HT angle. HT and GH use a TASK-DEPENDENT DOF index: the Euler
+% sequence changes per task to avoid gimbal lock (ZXY for ANALYTIC1, XZY
+% for ANALYTIC2 - see Protocol01/Core/ComputeKinematics.m, ISB comment
+% blocks), and the primary elevation motion lands on a different stored
+% array position depending on which one is primary for that plane :
+%   ANALYTIC1 (sagittal) : the dominant motion is flexion/extension, Z,
+%     stored at position 3 - elevation (X, position 1) is the secondary/
+%     coupled DOF here, not the one to report.
+%   ANALYTIC2 (coronal)  : the dominant motion is elevation/abduction, X,
+%     stored at position 1.
+% Same convention as ComputeContralateralEligibilityFromDatabase.m's HT
+% criterion (dofHT=3 for ANALYTIC1, dofHT=1 for ANALYTIC2 - checked to
+% match, on purpose). ST/TX sequences aren't task-dependent at all, so
+% their DOF stays the same for both tasks.
+%
+% ANALYTIC3 (external rotation) and ANALYTIC4 (internal rotation) : HT/GH
+% use the YXZ sequence for these tasks, axial rotation (Y) stored at
+% position 2 - same column CutCycles.m uses to cut their cycles. ST/TX
+% keep their own task-independent sequences, but the DOF reported switches
+% to the one coupled with humeral axial rotation : ST protraction/
+% retraction (Y, pos 2) and TX axial rotation (Y, pos 2).
+%
+% DOF mapping :
+%   HT Joint(1/6)  ANALYTIC1: DOF3 Z — flexion/extension | ANALYTIC2: DOF1 X — abduction | ANALYTIC3/4: DOF2 Y — axial rotation
+%   GH Joint(2/7)  ANALYTIC1: DOF3 Z — flexion/extension | ANALYTIC2: DOF1 X — abduction | ANALYTIC3/4: DOF2 Y — axial rotation
+%   ST Joint(3/8)  ANALYTIC1/2: DOF1 X — upward rot. | ANALYTIC3/4: DOF2 Y — protraction/retraction (YXZ)
+%   TX Joint(11)   ANALYTIC1/2: DOF3 Z — flexion     | ANALYTIC3/4: DOF2 Y — axial rotation (ZXY)
+%   TXlat Joint(11) all tasks: DOF1 X — lateral tilt (+ = toward the right),
+%                  middle angle of ZXY (small, no gimbal lock) ; range on the
+%                  SIGNED angle like TX, not part of the
+%                  percentages
+%
+% Sign convention (Orientation.m, November 2026) : no abs(). Every curve is
+% the SIGNED angle in the right-side anatomical convention (only HT
+% flexion is mirrored on the left side) ; values are computed on the curve
+% oriented in the direction of motion (Orientation.sens), so they are
+% positive and never folded when the angle crosses zero.
+% *_range : amplitude, max - min on the selected cycle (BestCycle.range).
+% HT_max/GH_max/ST_max : peak reached in the direction of motion
+% (BestCycle.peak) - NOT the same as *_range. No thorax peak (its level
+% mixes posture and motion) ; TX_range on the signed angle.
+% Selected cycle (BestCycle.select, October 2026) instead of the cycle
+% average : chosen on HG for ANALYTIC1/2, on HT for ANALYTIC3/4. For
+% ANALYTIC3/4, HT_max = rotation from the starting position (peak - start,
+% BestCycle.rotation, direction BestCycle.RotSign = Orientation.Sens) - same
+% values as the collaborative-paper file (72 patients). GH/ST/TX keep their
+% metric on the same cycle, rotation values not validated for them.
+%
+% HT_curve/GH_curve/ST_curve/TX_curve : signed anatomical curve on the
+% selected cycle (BestCycle.curve) vs % cycle (0-100%), same number of
+% points as the cycle normalisation done by CutCycles.m. The thorax (joint
+% 11, shared) uses the R/L cycField fallback of BestCycle.raw.
+%
+% Inputs  : Trial (struct array) all trials from runProtocol01/MAIN_Protocol_01
+% Outputs : Contrib (struct array, one row per task found x side 'R'/'L')
+%           with fields task ('ANALYTIC1'-'ANALYTIC4'), side, HT_range,
+%           GH_range, ST_range, TX_range, HT_max,
+%           GH_max, ST_max, HT_curve, GH_curve, ST_curve, TX_curve
+%           Empty (0x0) struct array if neither task is found in Trial.
+function Contrib = ComputeClinicalContributions(Trial)
+
+Contrib = struct('task', {}, 'side', {}, 'HT_range', {}, ...
+                  'GH_range', {}, 'ST_range', {}, ...
+                  'TX_range', {}, 'TXlat_range', {}, ...
+                  'HT_max', {}, 'GH_max', {}, 'ST_max', {}, ...
+                  'HT_curve', {}, 'GH_curve', {}, 'ST_curve', {}, 'TX_curve', {}, ...
+                  'cycleIdx', {}, 'cycleAlert', {});
+
+% DOF task-dependant pour HT/GH (voir commentaire ci-dessus) ; ST et TX
+% restent identiques quelle que soit la tache (sequences non conditionnees
+% par la tache dans ComputeKinematics.m).
+% ANALYTIC3/4 (rotations) : DOF2 Y (axial / protraction-retraction) partout.
+taskDOF = struct('name', {'ANALYTIC1', 'ANALYTIC2', 'ANALYTIC3', 'ANALYTIC4'}, ...
+                  'dofHT', {3, 1, 2, 2}, 'dofGH', {3, 1, 2, 2}, 'dofST', {1, 1, 2, 2}, 'dofTX', {3, 3, 2, 2}, ...
+                  'dofTXlat', {1, 1, 1, 1});
+
+sideDef = struct('side', {'R','L'}, 'jiHT', {1,6}, 'jiGH', {2,7}, 'jiST', {3,8}, ...
+                  'cycField', {'rcycle','lcycle'});
+
+for iT = 1:numel(taskDOF)
+    task  = taskDOF(iT).name;
+    dofHT = taskDOF(iT).dofHT;
+    dofGH = taskDOF(iT).dofGH;
+    dofST = taskDOF(iT).dofST;
+    dofTX = taskDOF(iT).dofTX;
+    tidx = [];
+    for k = 1:length(Trial)
+        if contains(Trial(k).task, task)
+            tidx = k;
+            break;
+        end
+    end
+    if isempty(tidx), continue; end
+    t = Trial(tidx);
+
+    for iS = 1:length(sideDef)
+        s  = sideDef(iS);
+        % Cycle retenu (meilleur des cycles valides, voir BestCycle.m),
+        % le même pour tous les joints, en pic comme en amplitude
+        sel = BestCycle.select(t, task, s.side);
+        % Courbes anatomiques signées (convention du côté droit, sans abs,
+        % voir Orientation.m) ; valeurs dans le sens du mouvement
+        xHT = Orientation.anat(BestCycle.raw(t, s.jiHT, dofHT, s.cycField, false), 'HT', task, s.side);
+        xGH = Orientation.anat(BestCycle.raw(t, s.jiGH, dofGH, s.cycField, false), 'GH', task, s.side);
+        xST = Orientation.anat(BestCycle.raw(t, s.jiST, dofST, s.cycField, false), 'ST', task, s.side);
+        xTX = Orientation.anat(BestCycle.raw(t, 11, dofTX, s.cycField, true), 'TX', task, s.side);
+
+        i = length(Contrib) + 1;
+        % task = nom canonique de la boucle (pas t.task, qui contient le
+        % nom d'essai brut - potentiellement different entre PRE et POST -
+        % ce qui casserait la fusion PRE/POST par cle Numero+Side+Task).
+        Contrib(i).task     = task;
+        Contrib(i).side     = s.side;
+        Contrib(i).cycleIdx   = sel.idx;
+        Contrib(i).cycleAlert = sel.alert;
+        Contrib(i).HT_range = amplitude(xHT, 'HT', task, sel.idx);
+        Contrib(i).GH_range = amplitude(xGH, 'GH', task, sel.idx);
+        Contrib(i).ST_range = amplitude(xST, 'ST', task, sel.idx);
+        Contrib(i).TX_range = amplitude(xTX, 'TX', task, sel.idx);
+        Contrib(i).TXlat_range = BestCycle.range(BestCycle.raw(t, 11, taskDOF(iT).dofTXlat, s.cycField, true), sel.idx);
+
+        Contrib(i).HT_max = pic(xHT, 'HT', task, sel.idx);
+        Contrib(i).GH_max = pic(xGH, 'GH', task, sel.idx);
+        Contrib(i).ST_max = pic(xST, 'ST', task, sel.idx);
+
+        Contrib(i).HT_curve = BestCycle.curve(xHT, sel.idx);
+        Contrib(i).GH_curve = BestCycle.curve(xGH, sel.idx);
+        Contrib(i).ST_curve = BestCycle.curve(xST, sel.idx);
+        Contrib(i).TX_curve = BestCycle.curve(xTX, sel.idx);
+    end
+end
+
+end
+
+% Amplitude (max - min) d'une courbe anatomique dans le sens du mouvement,
+% sur le cycle retenu (fenêtre autour du pic, voir BestCycle.range) ; sans
+% sens fixe (thorax en rotation), sur la courbe telle quelle
+function r = amplitude(x, art, task, idx)
+s = Orientation.sens(art, task); if isnan(s), s = 1; end
+r = BestCycle.range(s * x, idx);
+end
+
+% Pic dans le sens du mouvement, cycle retenu : élévations = valeur atteinte
+% (BestCycle.peak) ; rotations (ANALYTIC3/4) = rotation réalisée depuis la
+% position de départ (BestCycle.rotation), indépendante de l'angle de départ
+% (ST en protraction, HG proche du blocage de cardan bras le long du corps)
+function p = pic(x, art, task, idx)
+s = Orientation.sens(art, task); if isnan(s), s = 1; end
+if any(strcmp(task, {'ANALYTIC3', 'ANALYTIC4'}))
+    p = BestCycle.rotation(s * x, idx);
+else
+    p = BestCycle.peak(s * x, idx);
+end
+end
+
+% =========================================================================
+%  TRACE DES COURBES PRE/POST (ex-Multi/Plot/PlotHTContributionsCurves.m,
+%  fusionnée ici - inchangée - pour centraliser en une seule fonction)
+% =========================================================================
+%
+% Plots the angle vs % cycle (0-100%) HT/GH/ST/TX curves, PRE vs POST.
+%
+% Layout: 1 row x 4 columns (HT, GH, ST, TX)
+%   Individual curve per patient/side, transparent (red = PRE, blue = POST)
+%   Bold mean curve (red = PRE, blue = POST)
+%   Each curve is resampled to 101 points (0-100%) before averaging, in
+%   case the number of cycle points differs from one patient to another.
+%
+% Inputs  : Curves (struct array) with fields Task ('ANALYTIC1'/'ANALYTIC2'),
+%           HT_PRE/HT_POST, GH_PRE/GH_POST, ST_PRE/ST_POST, TX_PRE/TX_POST
+%           (vectors, or [] if absent)
+%           AsymCurves (struct array, optional) asymptomatic shoulders,
+%           fields Task, HT_ASYM/GH_ASYM/ST_ASYM/TX_ASYM - plotted in green
+%           (individual + bold mean), same layout
+% Outputs : 1 figure per task found (4 subplots each) - ANALYTIC1 (sagittal)
+%           and ANALYTIC2 (coronal) curves are never averaged together,
+%           since they are different movements.
+function PlotHTContributionsCurves(Curves, AsymCurves)
+
+if nargin < 2, AsymCurves = struct('Task', {}); end
+if isempty(Curves)
+    disp('PlotHTContributionsCurves: no data to plot.');
+    return;
+end
+
+tasks = unique({Curves.Task});
+for iT = 1:numel(tasks)
+    task = tasks{iT};
+    asym = AsymCurves([]);
+    if ~isempty(AsymCurves), asym = AsymCurves(strcmp({AsymCurves.Task}, task)); end
+    plotTaskCurves(Curves(strcmp({Curves.Task}, task)), asym, task);
+end
+
+end
+
+function plotTaskCurves(Curves, AsymCurves, task)
+
+metrics = {'HT', 'GH', 'ST', 'TX'};
+titles  = {'HT (humérothoracique)', 'GH (glénohuméral)', 'ST (scapulothoracique)', 'TX (thoracique)'};
+xgrid   = linspace(0, 100, 101);
+colPre  = [0.8500 0.3250 0.0980]; % red
+colPost = [0 0.4470 0.7410];   % blue
+colAsym = [0.4660 0.6740 0.1880]; % green
+
+figure('Name', ['Courbes HT/GH/ST/TX — ', task, ' — PRE vs POST'], 'Color', 'w');
+
+for m = 1:length(metrics)
+    preField  = [metrics{m}, '_PRE'];
+    postField = [metrics{m}, '_POST'];
+
+    preCurves  = [];
+    postCurves = [];
+
+    subplot(1, length(metrics), m);
+    hold on;
+
+    for i = 1:length(Curves)
+        pre = resample101(Curves(i).(preField), xgrid);
+        if ~isempty(pre)
+            h = plot(xgrid, pre, 'Color', colPre, 'LineWidth', 1, 'HandleVisibility', 'off');
+            h.Color(4) = 0.25;
+            preCurves = [preCurves, pre(:)]; %#ok<AGROW>
+        end
+
+        post = resample101(Curves(i).(postField), xgrid);
+        if ~isempty(post)
+            h = plot(xgrid, post, 'Color', colPost, 'LineWidth', 1, 'HandleVisibility', 'off');
+            h.Color(4) = 0.25;
+            postCurves = [postCurves, post(:)]; %#ok<AGROW>
+        end
+    end
+
+    asymCurves = [];
+    for i = 1:length(AsymCurves)
+        asym = resample101(AsymCurves(i).([metrics{m}, '_ASYM']), xgrid);
+        if ~isempty(asym)
+            h = plot(xgrid, asym, 'Color', colAsym, 'LineWidth', 1, 'HandleVisibility', 'off');
+            h.Color(4) = 0.25;
+            asymCurves = [asymCurves, asym(:)]; %#ok<AGROW>
+        end
+    end
+
+    if ~isempty(preCurves)
+        plot(xgrid, mean(preCurves, 2, 'omitnan'), 'Color', colPre, 'LineWidth', 3, 'DisplayName', 'PRE (moyenne)');
+    end
+    if ~isempty(postCurves)
+        plot(xgrid, mean(postCurves, 2, 'omitnan'), 'Color', colPost, 'LineWidth', 3, 'DisplayName', 'POST (moyenne)');
+    end
+    if ~isempty(asymCurves)
+        plot(xgrid, mean(asymCurves, 2, 'omitnan'), 'Color', colAsym, 'LineWidth', 3, ...
+            'DisplayName', ['Asymptomatique (moyenne, n=', num2str(size(asymCurves, 2)), ')']);
+    end
+
+    hold off;
+    xlim([0 100]);
+    xlabel('Cycle (%)');
+    ylabel([metrics{m}, ' (deg)']);
+    title(titles{m});
+    legend('show', 'Location', 'best');
+    box on;
+end
+
+sgtitle([task, ' — PRE vs POST']);
+
+end
+
+function c = resample101(curve, xgrid)
+% Resamples a vector of any length onto the 0-100% grid (101 points), so
+% that cycles of different lengths can be averaged together.
+c = [];
+curve = curve(:);
+curve = curve(~isnan(curve));
+if length(curve) < 2, return; end
+xOrig = linspace(0, 100, length(curve));
+c = interp1(xOrig, curve, xgrid, 'linear');
+end

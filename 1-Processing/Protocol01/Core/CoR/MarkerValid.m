@@ -7,7 +7,7 @@
 % Date       :   August 2026
 % -------------------------------------------------------------------------
 % Description:   Non-empty, non-all-NaN trajectory check (same principle as
-%                Multi/Core/ComputeDataAvailability.m's markerValid) —
+%                Multi/Traitement/ComputeDataAvailability.m's markerValid) —
 %                presence of a marker field alone is not enough, an
 %                occlusion-only/never-digitised marker must not be counted
 %                as usable. Shared by Core/CoR/DetectHumerusClusterLabels.m

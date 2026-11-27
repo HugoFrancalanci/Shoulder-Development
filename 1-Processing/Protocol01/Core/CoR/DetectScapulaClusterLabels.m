@@ -10,7 +10,7 @@
 %                actually usable for a given patient/side, for the SCoRE
 %                calibration (Core/CoR/ComputeSCoRE.m). Same discrepancy
 %                already handled for the multi-patient data-availability
-%                report, see Multi/Core/ComputeDataAvailability.m
+%                report, see Multi/Traitement/ComputeDataAvailability.m
 %                (clusterStatus, called with the 'ACM' legacy suffix) —
 %                reused here, but returning actual marker LABELS instead
 %                of a presence flag (see Core/CoR/DetectHumerusClusterLabels.m

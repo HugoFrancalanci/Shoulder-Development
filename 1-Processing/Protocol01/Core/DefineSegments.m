@@ -227,7 +227,7 @@ switch Processing.GJC.method
             otherwise,      rabFallbackL = any(isnan(Session.SCoRE.L.rCsj));
         end
         if rabFallbackL
-            % disp (pas warning) : MAIN_Protocol_01.m / MAIN_MULTI_Protocol_01.m
+            % disp (pas warning) : MAIN_Protocol_01.m / MAIN_MULTI.m
             % font "warning off" en debut de script, ce qui rendrait ce
             % message invisible sinon.
             disp(['  [!] SCoRE indisponible cote gauche (cluster scapula/humerus absent pour ce patient) ', ...

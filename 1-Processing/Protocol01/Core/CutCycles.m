@@ -75,7 +75,7 @@ end
 % unattended in a fast/batch run; missing cycles just come back empty.
 %
 % Meme protection quand on tourne dans un worker parfor (pipeline multi,
-% MAIN_MULTI_Protocol_01.m) : un worker n'a pas d'affichage utilisable, un
+% MAIN_MULTI.m) : un worker n'a pas d'affichage utilisable, un
 % ginput y resterait bloque indefiniment sans jamais planter ni logger
 % d'erreur - donc traite comme "cycles absents" plutot que d'appeler ginput.
 inWorker = ~isempty(getCurrentTask());

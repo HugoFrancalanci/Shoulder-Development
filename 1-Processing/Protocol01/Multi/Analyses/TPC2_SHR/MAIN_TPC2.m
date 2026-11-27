@@ -1,0 +1,63 @@
+% Author     :   H. Francalanci
+%                Biomechanics and Translational Research in Surgery Group
+%                University of Geneva
+%                https://www.unige.ch/medecine/chiru/en/research-groups/nicolas-holzer-et-florent-moissenet
+% License    :   Creative Commons Attribution-NonCommercial 4.0 International License
+%                https://creativecommons.org/licenses/by-nc/4.0/legalcode
+% Source code:   To be defined
+% Reference  :   To be defined
+% Date       :   November 2026
+% -------------------------------------------------------------------------
+% Description:   Analyse de la méthode du SHR (projet TPC2_SHR, abstract
+%                ISB), hors du pipeline multi-patients (ancienne section
+%                « SHR methodology analysis » de MAIN_MULTI_Protocol_01.m,
+%                inchangée). Courbes HT, GH, ST point par point (PRE et POST,
+%                cycle retenu, 101 points) : SHR_Curves.xlsx écrit par le
+%                registre dans SHRDataFolder pour les épaules du projet
+%                TPC2_SHR (aucune relecture des .mat). Contrôle depuis les
+%                .mat (quelques minutes) :
+%                  ExportSHRCurvesFromDatabase(DatabaseFile, PostureDataFile, SHRCurvesOutputFile)
+% -------------------------------------------------------------------------
+% This work is licensed under the Creative Commons Attribution -
+% NonCommercial 4.0 International License. To view a copy of this license,
+% visit http://creativecommons.org/licenses/by-nc/4.0/ or send a letter to
+% Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
+% -------------------------------------------------------------------------
+
+%% Configuration
+% MAIN_TPC2.m doit être l'onglet actif dans l'éditeur MATLAB quand une
+% section est lancée seule.
+Folder.toolbox = resolveToolboxFolder();
+multi = fullfile(Folder.toolbox, 'Multi');
+addpath(multi);
+addpath(fullfile(multi, 'Valeurs'));
+addpath(fullfile(multi, 'Outils'));
+addpath(fullfile(multi, 'Analyses', 'TPC2_SHR'));
+run(fullfile(multi, 'userCommands_Multi.m')); % SHRDataFolder, SHRFigureFolder
+
+%% Formules de SHR
+% Familles A GH:ST, B TH:ST, C TH:GH au pic ; scaption seule par défaut,
+% SHR_Formulas.xlsx écrit dans SHRDataFolder, figures dans SHRFigureFolder
+SHRFormulas = TestSHRFormulas(SHRDataFolder, struct('FigureFolder', SHRFigureFolder));
+
+% =========================================================================
+function toolboxFolder = resolveToolboxFolder()
+% Chemin de Protocol01/ (4 niveaux au-dessus de ce script :
+% Protocol01/Multi/Analyses/TPC2_SHR/MAIN_TPC2.m)
+remonter = @(f) fileparts(fileparts(fileparts(fileparts(f))));
+candidate = remonter(mfilename('fullpath'));
+if isfolder(fullfile(candidate, 'Multi', 'Valeurs'))
+    toolboxFolder = candidate;
+    return;
+end
+try
+    candidate = remonter(matlab.desktop.editor.getActiveFilename());
+    if isfolder(fullfile(candidate, 'Multi', 'Valeurs'))
+        toolboxFolder = candidate;
+        return;
+    end
+catch
+end
+error('MAIN_TPC2:toolboxNotFound', ...
+    'Protocol01/ introuvable : ouvrir MAIN_TPC2.m dans l''éditeur (onglet actif) ou lancer le script en entier.');
+end

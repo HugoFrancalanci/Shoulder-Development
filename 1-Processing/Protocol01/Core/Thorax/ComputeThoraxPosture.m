@@ -102,7 +102,7 @@ thoracic_curvature_angle = acosd(max(-1, min(1, ...
 % No fixed posture class is stored here: the former Erect/Slouched split at
 % 32 deg (attributed to Kebaetse et al. 1999, a seated study that does not
 % state this threshold) was removed. Inclination types are now derived at
-% cohort level (mean +/- 1 SD, see Multi/Core/InclinationClassification.m).
+% cohort level (mean +/- 1 SD, see Multi/Analyses/E02_01_Posture/InclinationClassification.m).
 Trial.Joint(11).PostureSummary.thoracic_curvature_angle = round(thoracic_curvature_angle, 1);
 
 % -------------------------------------------------------------------------

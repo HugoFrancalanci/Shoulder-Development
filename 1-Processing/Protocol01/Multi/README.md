@@ -6,72 +6,101 @@ sans jamais écrire dans les données patients (lecture seule).
 
 ## Fichiers
 
-- **`MAIN_MULTI_Protocol_01.m`** — script à lancer en premier. Traite les
-  patients par paquets de `BatchSize` (voir `userCommands_Multi.m`), chaque
-  paquet en parallèle (`parfor` - un patient par worker), appelle
-  `runProtocol01()` par session (relit les C3D - c'est l'étape lente),
-  exporte `PatientInfos`/`DataAvailability` en Excel. Si `SaveDatabase=true`,
-  sauvegarde aussi `Trial` (sans `.btk`) + `Patient`/`Session`/`Pathology` de
-  chaque patient, répartis sur `NumDatabaseParts` fichiers
-  `Results/..._partXofY.mat` (`BatchSize` est aligné sur `NumDatabaseParts`
-  dans `userCommands_Multi.m` - un paquet = une partie exactement).
-  Chaque partie est écrite en **un seul bloc** (`save(...,'-v7.3','-nocompression')`)
-  une fois tous ses patients traités, puis vidée de la RAM - pas en
-  écritures partielles indexées au fil des paquets comme avant : mesuré
-  ~25x plus lent, car le coût des écritures partielles dans un struct array
-  imbriqué stocké en `-v7.3`/HDF5 est un coût fixe par appel, indépendant du
-  volume réel écrit (la compression seule n'explique pas ce coût - testé).
-  **Reprise automatique** : granularité par **partie** (pas par patient) -
-  le statut (léger, `PartDone` + `PatientInfos`/`DataAvailPerPatient`, pas
-  les `Trial` complets) est suivi dans `Results/PatientDatabase_progress.mat` ;
-  si le script est interrompu (plantage, fermeture), les parties déjà
-  écrites ne sont pas retraitées au prochain lancement, mais une partie
-  interrompue en cours de traitement est retraitée entièrement (jusqu'à
-  `BatchSize` patients), pas seulement les patients manquants - contrepartie
-  acceptée du gain de vitesse.
-- **`userCommands_Multi.m`** — le seul fichier à modifier pour choisir les
-  patients à traiter (`PatientSelection`) et les épaules asymptomatiques
-  tracées en vert (`AsymptomaticSelection`, voir plus bas). Jamais touché
-  par le script lui-même.
-- **`Core/`, `IO/`** — fonctions propres au pipeline multi, ajoutées au path
-  par `MAIN_MULTI_Protocol_01.m`. Séparées des dossiers `Core/`, `IO/`,
-  `Plot/` de `Protocol01/` (ceux-là restent partagés avec le
-  solo, et sont ajoutés au path par `runProtocol01.m` pour le calcul
-  cinématique commun) :
-  - `Core/runProtocol01.m` — version "fonction" de `MAIN_Protocol_01.m` (voir
-    plus bas). Ne pas supprimer : c'est le moteur de calcul utilisé par le
-    script multi.
-  - `Core/StripBtkFromTrial.m` — retire `.btk` (handle BTK non réutilisable)
-    de `Trial` avant sauvegarde dans `PatientDatabase.mat`.
-  - `Core/ComputeClinicalContributionsFromDatabase.m` — **pas appelée pendant le run C3D**,
-    callable à tout moment depuis la fenêtre de commande une fois
-    `PatientDatabase.mat` généré : `ComputeClinicalContributionsFromDatabase(DatabaseFile,
-    OutputFile, ResultsFolder)`. Recharge le `.mat` et calcule le rapport
-    HT/GH/ST/TX en quelques secondes sur toute la cohorte, sans repasser
-    par les C3D. Fonction centralisée : la décomposition HT/GH/ST/TX
-    (ex-`ComputeHTContributions.m`, renommée `ComputeClinicalContributions` -
-    même convention DOF/joint que le Tableau 2 "Clinical analysis" de
-    `Protocol01/IO/ExportKinematicsSummary.m`, vérifié identique) et le
-    tracé PRE/POST (ex-`PlotHTContributionsCurves.m`), auparavant des
-    fichiers séparés, sont fusionnés dedans comme fonctions locales, à la
-    fin du fichier.
-    Nouvelle analyse du même genre (posture, Moroder...) : même patron - un
-    fichier `Multi/Core/ComputeXxxFromDatabase.m` séparé, appelée sur
-    `Database(i).PRE.Trial`/`.POST.Trial`.
-  - `Core/ComputePatientInfos.m`, `Core/ComputeDataAvailability.m`,
-    `IO/ExportPatientInfos.m`, `IO/ExportDataAvailability.m` — reporting.
+Arborescence de la refonte (`PLAN_REFONTE.md`, phase 1 du 27.11.2026 : fichiers
+rangés par étape du calcul, aucun calcul modifié).
+
+- **`MAIN_MULTI.m`** — script du pipeline, une section par étape :
+  1. **Traitement** : épaules par paquets de `BatchSize` (voir
+     `userCommands_Multi.m`), chaque paquet en parallèle (`parfor`, une épaule
+     par worker), `runProtocol01()` par séance (relit les C3D, c'est l'étape
+     lente), un `.mat` par épaule (`Trial` sans `.btk` + `Patient`/`Session`/
+     `Pathology`), `PatientInfos`/`DataAvailability` en Excel. Chaque `.mat` est
+     écrit en **un seul bloc** (`save(...,'-v7.3','-nocompression')`) une fois
+     son paquet traité : les écritures partielles dans un struct array imbriqué
+     stocké en `-v7.3`/HDF5 ont un coût fixe par appel (mesuré ~25x plus lent).
+     **Recalcul sur changement** (phase 4) : seules les épaules dont les sources
+     (C3D de `Processed\`, `Session.xlsx`, bornes des cycles) ou le code de
+     l'étape 1 ont changé depuis leur `etat.json` sont retraitées, annoncées avant
+     le calcul ; un run interrompu reprend aux épaules sans état à jour.
+     `PatientInfos_Summary.xlsx` et `DataAvailability_Summary.xlsx` couvrent
+     toutes les épaules du projet (gardées dans leur `cycles.mat`).
+  2. **Valeurs** : chaque `cycles.mat` est lu une fois et passé aux modules de
+     `Valeurs/+Modules` (`ComputeShoulderValues`, en parallèle si un pool est
+     ouvert), puis chaque module fait les sorties de la cohorte (Excel, figures).
+     207 épaules : 16 s par épaule en série (4,7 s avec 5 workers), 2,1 min avec
+     les figures et l'export, contre 35 à 40 min avant la phase 2. Chaque famille
+     de valeurs est reprise dans `valeurs.mat` de l'épaule tant que son
+     `cycles.mat`, les options et la version du module n'ont pas changé
+     (`Valeurs/UpdateShoulderValues.m`).
+  3. **Registre** : `resultats.csv` (dont les sources `Thorax` et `ThoraxAsym`,
+     `Registre/ThoraxRows.m`), `courbes.csv`, `controles.csv` (disponibilité des
+     données, même tableau que `DataAvailability_Summary.xlsx` :
+     `Traitement/DataAvailabilityTable.m`), `run.json`, notification du site. La
+     disponibilité de chaque épaule est gardée par la section 1 dans son
+     `cycles.mat` (variables `Disponibilite`, `InfosPatient` ;
+     `Outils/ImportStep1Summaries.m` pour un run plus ancien, depuis `progress.mat`).
+     Ces fichiers doivent aller avec la version du registre qui ne lit plus les
+     Excels (phase 3 de `PLAN_REFONTE.md`) : avec l'ancienne, le thorax serait
+     compté deux fois (Excel et `resultats.csv`).
+- **`userCommands_Multi.m`** — chemins et options du run, liste des épaules
+  (`PatientSelection`, lue sur le registre s'il répond) et épaules
+  asymptomatiques (`AsymptomaticSelection`), `RecomputeAll` (tout refaire, ou
+  variable d'environnement `RECALCUL_TOUT=1`). Jamais touché par le script.
+- **`Traitement/`** — étape 1 : `runProtocol01.m` (version « fonction » de
+  `MAIN_Protocol_01.m`, moteur de calcul du multi, voir plus bas),
+  `FilterTrialForDatabase.m`, `StripBtkFromTrial.m` (retire `.btk`, handle BTK
+  non réutilisable), `ComputePatientInfos.m`, `ComputeDataAvailability.m`,
+  `ExportPatientInfos.m`, `ExportDataAvailability.m`, `DataAvailabilityTable.m`,
+  `ExtractCycles.m` et `WriteCyclesFile.m` (`cycles.mat`, voir plus bas).
+  Plus de copie des C3D dans le projet (`CopySessionInputs.m` retiré à la phase 4).
+- **`Valeurs/`** — étape 2 : `BestCycle.m` (cycle retenu), `Orientation.m`
+  (signe des courbes), `ComputeShoulderValues.m` (une épaule, tous les modules),
+  `ShoulderFiles.m` (fichier lu par épaule : `cycles.mat`, sinon le `.mat`
+  complet), `LoadShoulders.m`, `MergeParts.m` (concaténation des parties des
+  épaules, mêmes lignes et même ordre que l'ancienne boucle sur la base) et le
+  paquet **`+Modules`**, un module par source du registre : `Clinique`,
+  `Fonctionnel`, `Brut`, `Quaternion`, `Posture`, `QualiteCoR`,
+  `QualiteCourbes`, `Eligibilite`. Chaque module a deux méthodes :
+  `Modules.<Source>.epaule(D, ...)` (lignes d'une épaule, corps de l'ancienne
+  boucle) et `Modules.<Source>.cohorte(P, ...)` (calculs de cohorte comme les
+  scores de `QualiteCourbes` relatifs à la courbe moyenne, Excel, figures).
+  Les fonctions `Compute...FromDatabase.m` restent, avec la même signature,
+  pour un appel seul sur toute la base (fenêtre de commande, analyses), ex.
+  `ComputeClinicalContributionsFromDatabase(DatabaseFile, OutputFile, ResultsFolder)`.
+  `UpdateShoulderValues.m` : recalcul sur changement d'une épaule (phase 4,
+  remplace `CachedCompute.m`).
+- **`Registre/`** — étape 3 et état de calcul : `ExportRegistre.m`,
+  `WriteProjectSummary.m`, `ThoraxRows.m`, `ReadShoulderSummaries.m`,
+  `ShoulderState.m` (`etat.json` d'une épaule, règles de recalcul),
+  `CodeVersion.m` (empreinte du code de chaque étape, sans les commentaires).
+- **`Outils/`** — `EnsureShortDataPath.m` (lecteur virtuel pour les chemins
+  longs), `ReadPostureSheet.m` (lecture de `Data_posture.xlsx`, ancien format ou
+  feuille Analyse du registre), `CheckPatientFolderCounts.m`,
+  `ImportStep1Summaries.m` (reprise unique de `progress.mat` d'un ancien run).
+- **`Analyses/`** — hors du pipeline :
+  - `E02_01_Posture/` : `MAIN_E02_01.m` (corrélations, thorax, analyses
+    secondaires, inclinaison, courbes moyennes, épaules asymptomatiques,
+    illustrations, figures), `CorrelatePostureROM.m`,
+    `AnalyseThoraxContribution.m`, `PostureSecondaryAnalyses.m`,
+    `InclinationClassification.m`, `AsymptomaticComparison.m`,
+    `PlotArticleFigures.m`, `PlotMeasureIllustrations.m`,
+    `PlotMeanCurvesFromDatabase.m`, `PostureUtils.m` ;
+  - `TPC2_SHR/` : `MAIN_TPC2.m`, `TestSHRFormulas.m`,
+    `ExportSHRCurvesFromDatabase.m` (contrôle ponctuel depuis les `.mat`) ;
+  - `Controles/` : `CheckCurvesFromDatabase.m` (figures de contrôle des
+    courbes, `QC_courbes.xlsx`), encore appelé par la section 2 de `MAIN_MULTI.m`
+    tant qu'il relit les `.mat`.
+- **`Tests/`** — `CompareToReference.m` : compare un dossier `Valeurs\` à une
+  référence figée (valeurs, courbes point par point, Excels Summary ; tolérance,
+  rapport des écarts). Référence de la refonte :
+  `Desktop\Projets_epaule\_REFERENCES\COHORTE_Valeurs_20261126_03d6dcf\`.
 - **`RedCap/`** — copie locale du prototype Python (Spyder) d'export REDCap ;
   la version de référence à jour (avec sa notice) vit sur OneDrive, hors
-  dépôt git (voir mémoire de session pour le chemin).
-- **`Results/`** — tous les fichiers de sortie y sont écrits (chemins
-  définis dans `userCommands_Multi.m`) : `ClinicalContributions_Summary.xlsx`,
-  `FunctionalContributions_Summary.xlsx`, `Posture_Summary.xlsx`, `CoRQuality_Summary.xlsx`,
-  `CurveQuality_Summary.xlsx`, `PatientInfos_Summary.xlsx`, `DataAvailability_Summary.xlsx`,
-  `PatientDatabase.mat` et son compagnon `PatientDatabase_progress.mat`
-  (si `SaveDatabase=true` - voir reprise automatique ci-dessus ; ne pas
-  supprimer l'un sans l'autre, sinon la reprise redémarre de zéro ou, pire,
-  se croit à jour alors que `PatientDatabase.mat` a été effacé). Les scripts
-  s'y terminent (`cd`) une fois le run fini, pour les retrouver facilement.
+  dépôt git.
+- **`Results/`** — sorties des analyses de l'article E02_01
+  (`Correlation_Posture_ROM.xlsx`, `Inclination_Classification.xlsx`,
+  `Asymptomatic_Comparison.xlsx`, chemins dans `userCommands_Multi.m`). Les
+  sorties du pipeline sont dans le dossier du projet (`Projets_epaule\<CODE>\Valeurs\`).
 
 ## Stockage par projet (novembre 2026)
 
@@ -86,21 +115,26 @@ possibles). `COHORTE` = toutes les épaules ; un autre code exige le registre
 
 ```
 Projets_epaule\<CODE>\
-  Patients\<n°>_<ID>_<côté>\   <ID>_<côté>.mat (une base par épaule)
-                               PRE\, POST\ : copie des C3D de Processed\ et de
-                               Session.xlsx utilisés (IO/CopySessionInputs.m)
+  Patients\<n°>_<ID>_<côté>\   <ID>_<côté>.mat (une base par épaule, essais complets)
+                               cycles.mat : extrait lu par les étapes 2 et 3 (environ
+                               2,4 Mo), disponibilité et infos de l'épaule
+                               valeurs.mat : valeurs de l'épaule (parties des modules)
+                               etat.json : sources, version du code et date de
+                               chaque étape (Registre/ShoulderState.m)
   Valeurs\                     tous les Excels de sortie du projet
-  Valeurs\Cache\               sorties des fonctions ...FromDatabase
   Valeurs\Controle_courbes\    CheckCurvesFromDatabase (CurveCheckFolder)
   projet.json                  date, commit du code, code modifié non commité,
                                version de MATLAB, réglages du centre de
                                rotation, replis sur Rab, épaules, erreurs
-                               (IO/WriteProjectSummary.m)
+                               (Registre/WriteProjectSummary.m)
   Valeurs\Registre\run.json    export vers le registre : date, commit, code
                                modifié non commité, version de MATLAB
-                               (IO/ExportRegistre.m)
-  progress.mat                 reprise automatique
+                               (Registre/ExportRegistre.m)
 ```
+
+Les dossiers `PRE\` et `POST\` (copies des C3D et de `Session.xlsx`) des runs
+faits avant la phase 4 ne sont plus écrits ni lus ; `progress.mat` non plus
+(gardé pour `ImportStep1Summaries`).
 
 **Archivage (27.11.2026)** : un seul calcul, `COHORTE`, sert tous les projets du
 registre ; `projet.json` (traitement C3D vers .mat) et `run.json` (résultats) en
@@ -111,9 +145,14 @@ incomplète. Un dossier `Projets_epaule\<CODE>` propre à un projet reste possib
 mais n'est plus nécessaire.
 
 Les fonctions `...FromDatabase` acceptent le dossier `Patients\` comme
-`DatabaseFile`. Dans les sections de résultats de MAIN, `Core/CachedCompute.m`
-calcule une fois puis relit `Valeurs\Cache\<Nom>.mat` tant qu'aucun .mat (ni la
-référence figée) n'est plus récent ; `RecomputeValues = true` force le recalcul.
+`DatabaseFile`. **`cycles.mat`** (phase 2, décision 6 de `PLAN_REFONTE.md`) :
+extrait du `.mat` d'une épaule (`task`, cycles `Euler` et `QuatAngle`,
+`PostureSummary`, `Session`, `Patient`, `Pathology`, `Date`), seul fichier lu
+par l'étape 2 ; la section 1 écrit les deux fichiers. Pour des `.mat` plus
+anciens : `WriteCyclesFile(DatabaseFile)` écrit les `cycles.mat` manquants ou
+plus anciens que leur `.mat` (COHORTE : fait le 27.11.2026, 207 épaules en 3,4 min).
+`ShoulderFiles` lit le `.mat` complet (avec un avertissement) quand `cycles.mat`
+manque ou est plus ancien.
 `EPAULE_LIGNES` (ex. `1:3`) limite le run à quelques lignes de PatientSelection
 pour un essai. `StockageProjet = false` : ancien stockage en parties.
 
@@ -144,12 +183,12 @@ patient suivant — un patient en erreur ne bloque jamais les autres.
   patient : ouvre des popups de sélection, affiche les plots, lance les
   validations (TestICS, TestHG), et les résumés console (ExportPostureSummary,
   ExportKinematicsSummary). Pensé pour inspecter les résultats à la main.
-- `runProtocol01.m` (dans `Multi/Core/`) = **exactement le même calcul cinématique**
+- `runProtocol01.m` (dans `Multi/Traitement/`) = **exactement le même calcul cinématique**
   (import session, chargement C3D, `ComputeKinematics`, `ComputeThoraxPosture`,
   `CutCycles`, `ComputeSHR`...) mais encapsulé en fonction
   `[Trial, Patient, Session, Pathology] = runProtocol01(Folder)`, sans popup
   ni plot, pour pouvoir tourner en boucle sans intervention.
-- `MAIN_MULTI_Protocol_01.m` appelle `runProtocol01()` une fois par
+- `MAIN_MULTI.m` appelle `runProtocol01()` une fois par
   patient/session, puis extrait les métriques qui l'intéressent depuis le
   `Trial` retourné.
 
@@ -157,7 +196,7 @@ Toute évolution du calcul cinématique lui-même (nouvelle correction, nouveau
 joint...) se fait dans les fichiers `Protocol01/Core/` communs aux deux
 pipelines — pas besoin de dupliquer entre solo et multi. Les fonctions
 propres au reporting multi-patients (Compute*/Export* listées ci-dessus),
-elles, vivent dans `Multi/Core/`, `Multi/IO/`.
+elles, vivent dans `Multi/` (Traitement/, Valeurs/, Registre/, Outils/).
 
 **Contrôle du xiphoïde virtuel (SXS), solo et multi.**
 `runProtocol01` appelle `DetectSXSCorrection` (`Protocol01/Core/`) une fois
@@ -172,7 +211,7 @@ CV7). Les C3D ne sont pas modifiés ; la décision est affichée en console
 362 sessions : 53 corrigées (47 par STY05, 6 par l'ancien stylet). Même
 contrôle dans `MAIN_Protocol_01.m` (solo).
 
-## Cycle retenu : meilleur des 3 cycles (`Multi/Core/BestCycle.m`)
+## Cycle retenu : meilleur des 3 cycles (`Multi/Valeurs/BestCycle.m`)
 
 Depuis octobre 2026 (règle validée avec le superviseur), les valeurs ne sont
 plus des moyennes des cycles mais sont lues sur **un cycle retenu**, le même
@@ -209,7 +248,7 @@ des cycles : `ComputeContralateralEligibilityFromDatabase` (sélection des
 
 ## Reporting actuel : contributions cliniques humérothoraciques (GH/ST/TX)
 
-`Multi/Core/ComputeClinicalContributionsFromDatabase.m` recharge `PatientDatabase.mat` et
+`Multi/Valeurs/ComputeClinicalContributionsFromDatabase.m` recharge `PatientDatabase.mat` et
 décompose, pour chaque patient/côté, le range humérothoracique (HT) en
 contributions gléno-humérale (GH), scapulo-thoracique (ST) et thoracique
 (TX), pour ANALYTIC1, ANALYTIC2 (élévations uniplanaires), ANALYTIC3
@@ -224,7 +263,7 @@ flexion Z), DOF2 Y pour ANALYTIC3/4 (ST protraction/rétraction, TX rotation
 axiale). Même convention que `ComputeContralateralEligibilityFromDatabase.m`
 pour ANALYTIC1/2.
 Callable à tout moment depuis la fenêtre de commande, sans repasser par les
-C3D ni par `MAIN_MULTI_Protocol_01.m`.
+C3D ni par `MAIN_MULTI.m`.
 
 Le résultat est accumulé dans le struct `Results` (une ligne par
 patient/côté/tâche — ANALYTIC1 à ANALYTIC4 sur des lignes séparées), avec
@@ -263,7 +302,7 @@ individuelles transparentes + moyenne en gras.
 
 ## Autre reporting : contributions fonctionnelles huméro-gravitationnelles (GH/ST/TX)
 
-`Multi/Core/ComputeFunctionalContributionsFromDatabase.m` — même patron que
+`Multi/Valeurs/ComputeFunctionalContributionsFromDatabase.m` — même patron que
 `ComputeClinicalContributionsFromDatabase.m` ci-dessus, même décomposition
 **Euler** (pas quaternion), même struct `Results`/`Curves`, même export
 Excel, une figure PRE/POST par tâche. Seule différence : utilise **HG**
@@ -288,7 +327,7 @@ HG_POST_max_deg, ..., Cycle_PRE, CycleAlert_PRE, ...` (plus de colonnes `_pct`)
 (export Excel, feuille `Functional_Contributions` ; thorax : range signé, pas
 de pic, comme ci-dessus).
 
-## Convention de signe des courbes (`Multi/Core/Orientation.m`, novembre 2026)
+## Convention de signe des courbes (`Multi/Valeurs/Orientation.m`, novembre 2026)
 
 Remplace `abs()` et la correction des courbes ST et TX « inversées »
 (`ApplyInversionCorrectionSTTX.m`, `InversionReference.m` et
@@ -375,7 +414,7 @@ retenue. Le commentaire `% N` renvoie au numéro de ligne dans
 
 Pas de retraitement des C3D : `runProtocol01` calcule toujours les deux
 côtés et `PatientDatabase.mat` les garde, donc les courbes controlatérales
-sont déjà dans la base. `MAIN_MULTI_Protocol_01.m` passe la liste aux deux
+sont déjà dans la base. `MAIN_MULTI.m` passe la liste aux deux
 fonctions via le quatrième argument :
 `struct('AsymptomaticSelection', {AsymptomaticSelection})`. Si l'option est
 absente ou vide, le comportement est inchangé.
@@ -422,7 +461,7 @@ inchangées.
 
 ## Autre reporting : posture (inclinaison thoracique + Moroder)
 
-`Multi/Core/ComputePostureFromDatabase.m` recharge `PatientDatabase.mat` et lit
+`Multi/Valeurs/ComputePostureFromDatabase.m` recharge `PatientDatabase.mat` et lit
 `Trial(k).Joint(11).PostureSummary`, déjà calculé pendant le run C3D par
 `Protocol01/Core/Thorax/ComputeThoraxPosture.m` (rien n'est recalculé) :
 
@@ -491,7 +530,7 @@ pré, amplitudes HG HT GH ST thorax et inclinaison latérale, pics HG HT GH ST,
 départ et variation de la flexion du thorax, variation latérale, et les mêmes
 pour l'épaule saine) ; AtPeak, Min, Max, nCycles du thorax, `Controle_cycles`
 et `Dans_cohorte_175` ne sont plus exportés. Les analyses lisent les feuilles
-de l'ancien format par `Core/ReadPostureSheet.m`, qui les reconstruit à partir
+de l'ancien format par `Outils/ReadPostureSheet.m`, qui les reconstruit à partir
 de la feuille `Analyse` (ancien fichier lu tel quel) : sorties identiques à
 l'arrondi du registre près (6 chiffres significatifs, écart relatif < 1e-3,
 vérifié le 27.11.2026 sur Correlation_Posture_ROM, Inclination_Classification,
@@ -499,8 +538,8 @@ Asymptomatic_Comparison et SHR_Formulas). `SHR_Curves.xlsx` (projet TPC2_SHR)
 de même : une feuille par courbe (`ANALYTIC2_HT_Clinique_oriente`,
 `ANALYTIC2_GH_Clinique`...), lue par `readCurves` de `TestSHRFormulas.m`.
 
-**Épaules asymptomatiques vs rTSA** (`Multi/Core/AsymptomaticComparison.m`,
-section dédiée de `MAIN`, sortie `AsymptomaticOutputFile`) : lit les feuilles
+**Épaules asymptomatiques vs rTSA** (`Multi/Analyses/E02_01_Posture/AsymptomaticComparison.m`,
+section de `Analyses/E02_01_Posture/MAIN_E02_01.m`, sortie `AsymptomaticOutputFile`) : lit les feuilles
 `Posture_Asym`, `Cinematique_Asym`, `Cinematique_pics_Asym` et
 `Cinematique_thorax_Asym` de `Data_posture.xlsx` (26 épaules controlatérales
 saines, une session PRE ou POST chacune, suffixe `_Asym`), en plus des
@@ -514,7 +553,7 @@ POST, et posture x déficit opéré moins sain. Les élévations ANALYTIC1/2 son
 écart attendu nul). 26 épaules : exploratoire.
 
 **Courbes moyennes des trois populations**
-(`Multi/Core/PlotMeanCurvesFromDatabase.m`, section dédiée de `MAIN`) : lit les
+(`Multi/Analyses/E02_01_Posture/PlotMeanCurvesFromDatabase.m`, section de `MAIN_E02_01.m`) : lit les
 cycles stockés dans la base pour les patients de la feuille `Posture` (rTSA
 PRE et POST, côté opéré) et les épaules de `Posture_Asym` (côté sain, session
 retenue). HG, HT, GH (DOF de la tâche, valeur absolue), ST rotation latérale
@@ -528,7 +567,7 @@ toutes les figures sans relire la base ; un 3e argument limite les mesures
 tracées, ex. `PlotMeanCurvesFromDatabase(Curves, '', {'HG', 'HT', 'TX'})`.
 
 **Contrôle des courbes patient par patient**
-(`Multi/Core/CheckCurvesFromDatabase.m`, section dédiée de `MAIN`) : mêmes
+(`Multi/Analyses/Controles/CheckCurvesFromDatabase.m`, section 2 de `MAIN_MULTI.m`) : mêmes
 populations, joints, DOF et conventions que `PlotMeanCurvesFromDatabase`, mais
 tous les cycles, les 3 DOF et le signal signé sont gardés. Contrôles par
 épaule x session x tâche x mesure : saut > 90° entre deux échantillons (angle
@@ -546,8 +585,8 @@ base : `CheckCurvesFromDatabase(CurveCycles, PostureDataFile, CurveCheckFolder)`
 mélangées, valeurs d'Euler peu fiables au dessus d'environ 90° d'élévation) ;
 quelques courbes HT franchissent ±180° et sont repliées par la valeur absolue.
 
-**Illustrations des mesures** (`Multi/Core/PlotMeasureIllustrations.m`, section
-dédiée de `MAIN`) : sur un patient réel (Numero donné, ou patient
+**Illustrations des mesures** (`Multi/Analyses/E02_01_Posture/PlotMeasureIllustrations.m`, section
+de `MAIN_E02_01.m`) : sur un patient réel (Numero donné, ou patient
 représentatif choisi automatiquement : type B, valeurs proches de la moyenne,
 session PRE non corrigée pour le SXS), retraite ses sessions PRE et POST par
 `runProtocol01` (copie locale montée sur un lecteur virtuel `subst`, BTK
@@ -562,7 +601,7 @@ textes séparés, modifiables dans Inkscape) dans le dossier `Illustrations` à
 côté de `Data_posture.xlsx`.
 
 **Stratification de l'inclinaison et seuil critique**
-(`Multi/Core/InclinationClassification.m`, section dédiée de `MAIN`, sortie
+(`Multi/Analyses/E02_01_Posture/InclinationClassification.m`, section de `MAIN_E02_01.m`, sortie
 `InclinationOutputFile`) : lit le même `Data_posture.xlsx`. 1) Types I-A / I-B /
 I-C construits comme Moroder (moyenne ± 1 SD), vérifiés par k-means 1D exact
 (variance expliquée k = 2 à 5) et mélange de gaussiennes (BIC k = 1 à 4) ;
@@ -589,18 +628,18 @@ comparaisons multiples (3 tâches x 3 groupes).
 
 **Analyses de l'article posture** (octobre 2026 : l'ancienne `CorrelatePostureROM.m`, trop longue, est découpée en trois fonctions et un fichier d'outils ; résultats identiques, vérifiés feuille par feuille). Les trois fonctions lisent `PostureDataFile` (`Data_posture.xlsx` du dossier OneDrive `05_Ressources/01_Data/01_Etudes/E02_01_Posture_rTSA`, généré par le registre pour les épaules du projet E02_01 ; appariement par `Numero`, aucune exclusion, rien n'est recalculé) et écrivent chacune leurs feuilles dans `CorrelationROMOutputFile` (`Multi/Results/Correlation_Posture_ROM.xlsx`). Postures, métriques et tâches sont définies une seule fois dans `PostureUtils.defs()`.
 
-- `Multi/Core/CorrelatePostureROM.m` (**H2**) : corrélations posture PRE (inclinaison assis `Inclinaison_thoracique_Pre`, debout `Inclinaison_thoracique_Pre_Calibration3`, SIR) x élévation HT et HG, PRE et POST, flexion (ANALYTIC1) et scaption (ANALYTIC2), ROM (feuille `Cinematique`) et pic (feuille `Cinematique_pics`) : 48 tests, Pearson, Spearman, pente en °/°. Feuille `Correlation_ROM`. Pas de figure.
-- `Multi/Core/AnalyseThoraxContribution.m` (**H1**) : mouvement du thorax pendant le geste (feuille `Cinematique_thorax`) : position au repos (contrôle vs inclinaison), extension au pic d'élévation HG (moyenne, IC 95 %, % qui se redressent, POST moins PRE apparié), inclinaison latérale au pic (> 0 = côté opposé au bras, % qui penchent du côté opposé), extension vs inclinaison PRE ; amplitude du thorax (ROM du signal signé, flexion / extension et inclinaison latérale) ; vérification : HG moins HT vs mouvement du thorax (pente attendue proche de 1) et dispersion de HG moins HT (la moyenne n'est pas interprétée : HT Cardan et HG YXY n'ont pas la même définition). Feuilles `Thorax_Contribution` et `Thorax_Flexion`. Pas de figure.
-- `Multi/Core/PostureSecondaryAnalyses.m` (secondaire) : types de Moroder en % vs Moroder et al. 2024 (681 rTSA, 33 / 48 / 19 %, chi² 2 x 3) et inclinaison x SIR (feuilles `Moroder_Distribution`, `Correlation_Incl_SIR`) ; inclinaison assis vs debout (Bland-Altman, ICC(A,1), t apparié, % de changement de type ; feuille `Seated_vs_Standing`) ; HG moins HT vs posture (pente, IC 95 %, p vs 0 et vs -1, thorax vs posture, Meng, Rosenthal et Rubin 1992 ; feuille `HG_minus_HT`). Une figure par analyse (axe SIR borné à 70°, affichage seulement).
-- `Multi/Core/PostureUtils.m` : outils communs en méthodes statiques (`defs`, `readSheet`, `getCol`, `getText`, `alignCol`, `pearsonP`, `spearmanP`, `meanCI`, `slopeTest`, `fmtP`...), sans Statistics Toolbox.
+- `Multi/Analyses/E02_01_Posture/CorrelatePostureROM.m` (**H2**) : corrélations posture PRE (inclinaison assis `Inclinaison_thoracique_Pre`, debout `Inclinaison_thoracique_Pre_Calibration3`, SIR) x élévation HT et HG, PRE et POST, flexion (ANALYTIC1) et scaption (ANALYTIC2), ROM (feuille `Cinematique`) et pic (feuille `Cinematique_pics`) : 48 tests, Pearson, Spearman, pente en °/°. Feuille `Correlation_ROM`. Pas de figure.
+- `Multi/Analyses/E02_01_Posture/AnalyseThoraxContribution.m` (**H1**) : mouvement du thorax pendant le geste (feuille `Cinematique_thorax`) : position au repos (contrôle vs inclinaison), extension au pic d'élévation HG (moyenne, IC 95 %, % qui se redressent, POST moins PRE apparié), inclinaison latérale au pic (> 0 = côté opposé au bras, % qui penchent du côté opposé), extension vs inclinaison PRE ; amplitude du thorax (ROM du signal signé, flexion / extension et inclinaison latérale) ; vérification : HG moins HT vs mouvement du thorax (pente attendue proche de 1) et dispersion de HG moins HT (la moyenne n'est pas interprétée : HT Cardan et HG YXY n'ont pas la même définition). Feuilles `Thorax_Contribution` et `Thorax_Flexion`. Pas de figure.
+- `Multi/Analyses/E02_01_Posture/PostureSecondaryAnalyses.m` (secondaire) : types de Moroder en % vs Moroder et al. 2024 (681 rTSA, 33 / 48 / 19 %, chi² 2 x 3) et inclinaison x SIR (feuilles `Moroder_Distribution`, `Correlation_Incl_SIR`) ; inclinaison assis vs debout (Bland-Altman, ICC(A,1), t apparié, % de changement de type ; feuille `Seated_vs_Standing`) ; HG moins HT vs posture (pente, IC 95 %, p vs 0 et vs -1, thorax vs posture, Meng, Rosenthal et Rubin 1992 ; feuille `HG_minus_HT`). Une figure par analyse (axe SIR borné à 70°, affichage seulement).
+- `Multi/Analyses/E02_01_Posture/PostureUtils.m` : outils communs en méthodes statiques (`defs`, `readSheet`, `getCol`, `getText`, `alignCol`, `pearsonP`, `spearmanP`, `meanCI`, `slopeTest`, `fmtP`...), sans Statistics Toolbox.
 
-- `Multi/Core/PlotArticleFigures.m` : figures de l'article, une par fichier et par tâche (flexion, scaption), textes en anglais sans tiret, 8.5 cm de large, Arial 8 pt, palette Okabe-Ito (PRE orange, POST bleu), export PDF vectoriel, SVG et PNG 600 dpi dans `ArticleFigureFolder` (`Figures_article`, à côté de `Data_posture.xlsx`). Toutes les comparaisons portent sur l'amplitude (max moins min, colonnes `_ROM_` de la feuille `Cinematique` ; le terme ROM n'apparaît plus dans les figures) : `Fig2` amplitude du thorax (flexion / extension et inclinaison latérale), PRE et POST ; `Fig3` part du thorax dans l'amplitude HG (amplitude du thorax / amplitude HG x 100, indicatif), PRE et POST : médiane et IC 95 % bootstrap, tableau affiché dans la console (deuxième sortie `Share`, pas d'Excel) ; `Fig4` amplitude du thorax x amplitude HG ; `Fig5` contribution du thorax à épaule égale (régression HG ~ HT + thorax flexion / extension + thorax inclinaison latérale, figure de régression partielle de la composante principale, coefficient [IC 95 %] et p sur la figure, tableau `Decomp` dans la console : R² épaule seule et complet, coefficients) ; `Fig6` inclinaison debout PRE x amplitude HG, un fichier PRE et un fichier POST. Renvoie une table des n, moyennes, r, p et pentes affichés.
+- `Multi/Analyses/E02_01_Posture/PlotArticleFigures.m` : figures de l'article, une par fichier et par tâche (flexion, scaption), textes en anglais sans tiret, 8.5 cm de large, Arial 8 pt, palette Okabe-Ito (PRE orange, POST bleu), export PDF vectoriel, SVG et PNG 600 dpi dans `ArticleFigureFolder` (`Figures_article`, à côté de `Data_posture.xlsx`). Toutes les comparaisons portent sur l'amplitude (max moins min, colonnes `_ROM_` de la feuille `Cinematique` ; le terme ROM n'apparaît plus dans les figures) : `Fig2` amplitude du thorax (flexion / extension et inclinaison latérale), PRE et POST ; `Fig3` part du thorax dans l'amplitude HG (amplitude du thorax / amplitude HG x 100, indicatif), PRE et POST : médiane et IC 95 % bootstrap, tableau affiché dans la console (deuxième sortie `Share`, pas d'Excel) ; `Fig4` amplitude du thorax x amplitude HG ; `Fig5` contribution du thorax à épaule égale (régression HG ~ HT + thorax flexion / extension + thorax inclinaison latérale, figure de régression partielle de la composante principale, coefficient [IC 95 %] et p sur la figure, tableau `Decomp` dans la console : R² épaule seule et complet, coefficients) ; `Fig6` inclinaison debout PRE x amplitude HG, un fichier PRE et un fichier POST. Renvoie une table des n, moyennes, r, p et pentes affichés.
 
-**SHR (scoping review, novembre 2026).** Depuis le 26.11.2026, `SHR_Curves.xlsx` est écrit par le registre (`Registre_Epaule/shr_curves.py`, projet `TPC2_SHR` : critères du projet E02_01 et aucun saut de cardan GH ni ST, bouton « Générer » SHR_Curves.xlsx) dans `SHRDataFolder` (`05_Ressources/01_Data/01_Etudes/TPC2_SHR_calculation_rTSA`), sans relire les .mat ; même fichier que la fonction ci-dessous (vérifié sur 189 épaules, écart au plus 0,00005°, arrondi du registre). MAIN ne lance plus que `TestSHRFormulas(SHRDataFolder, ...)`. `Multi/Core/ExportSHRCurvesFromDatabase.m` (contrôle) : courbes HT, GH et ST point par point (101 points, 0 à 100 % du cycle), PRE et POST, flexion (ANALYTIC1) et scaption (ANALYTIC2), pour les patients et le côté retenu de `PostureDataFile` (mêmes lignes que la feuille `Cinematique`). Aucun recalcul : ce sont les courbes de `ComputeClinicalContributionsFromDatabase` (cycle retenu `BestCycle`, angle signé, voir « Convention de signe des courbes »), obtenues avec `Opts.Export = false` et `Opts.Plot = false` (troisième sortie `Curves`). Excel `SHRCurvesOutputFile` (`SHR_Curves.xlsx`) : une feuille par tâche et articulation (`analytic1_Humerothoracique`...) et une feuille `Cycle_retenu` (cycle, alerte). Renvoie `SHR.ANALYTIC1/2` (matrices patients x 101), l'entrée des formules de SHR.
-`Multi/Core/TestSHRFormulas.m` lit le `SHR_Curves.xlsx` validé dans `SHRAbstractFolder` (dossier de l'abstract ISB 2027) et calcule, sur la montée du bras (repos = 3 premiers points, pic = 10 points autour du maximum de HT, mêmes points pour HT, GH et ST), une formule par famille : A GH:ST = ΔGH / ΔST, B TH:ST = ΔHT / ΔST, C TH:GH au pic = HT_pic / GH_pic (GH mesuré directement ; ratio vide si |dénominateur| < 1°). GH est pris **signé et orienté** (feuille `*_Glenohumerale_signe` de l'export, sens fixé par tâche et par côté = sens majoritaire de la cohorte) : `abs()` repliait GH quand l'angle de repos est du côté de zéro opposé au mouvement (16 des 18 GH:ST négatifs). ST est aussi pris **signé et orienté** (feuille `*_ST_signe`, brut `ST_<C>_raw` de Clinical, non corrigé) : en scaption il diminue chez tous les patients mais part légèrement positif et traverse zéro dans 77 sessions sur 326, ce qui réduisait ΔST avec `abs()` (B négatifs à 60°). HT reste en `abs()` comme `Data_posture`. Sessions exclues si HT monte de moins de 15° (`Opts.MinElevation`). Plages d'élévation `Opts.Ranges` ([début fin] en HT, NaN = repos / maximum individuel) : rest–individual max, rest–90°, rest–120°, 20–90° et 20–120° pour A et B (colonnes `_rest_max`, `_rest_90`, `_rest_120`, `_20_90`, `_20_120`), C au pic ; à un angle, GH et ST sont pris quand HT franchit l'angle sur la montée, vide si HT part au-dessus de l'angle de début ou n'atteint pas l'angle de fin ; la figure montre une position par plage avec le nombre de patients appariés PRE / POST. Intervalles d'analyse sur la montée rest–individual max (`shrIntervals`) : pente de régression (GH sur ST, HT sur ST) et moyenne des incréments de 10° (colonnes `_reg`, `_incmean`, dans le tableau et les figures) ; fenêtre fixe 30–90° (plage `_30_90`) ; incréments de 10° (`Opts.IncEdges`), brackets de 30° (`Opts.Brackets`), cumulatif depuis le repos et courbe continue (rapport des dérivées de polynômes de degré 3 de GH(HT) et ST(HT), vide si |dST/dHT| < 0.1) aux angles `Opts.Grid` : feuilles `Intervalles` (une ligne par session, intervalle, famille et angle) et `Intervalles_resume` (n, moyenne, IC 95 %, médiane, quartiles), figure `SHR_Formulas_intervalles` (moyenne et IC 95 % en fonction de HT, n ≥ 10). PNG à 300 dpi : MATLAB R2026a superpose parfois les chiffres d'un libellé d'axe selon sa position en pixels, préférer le PDF pour le diapo. Tests (feuille `Tests`, colonnes ajoutées à `Tableau_abstract`) : PRE vs POST par Wilcoxon signé apparié (exact si n ≤ 50 sans ex aequo, sinon approximation normale, comme `scipy.stats.wilcoxon` par défaut), correction de Holm sur toutes les colonnes de la tâche ; rho de Spearman entre chaque méthode et la référence rest–individual max de sa famille, par condition (descriptif) ; méthode vs référence, statut ignoré (différence méthode − référence moyennée par patient sur ses sessions PRE et POST, différence moyenne [IC 95 %] et Wilcoxon sur les valeurs par patient, Holm sur les 14 comparaisons ; comparaison sur les mêmes patients, non biaisée par la sélection des plages à angle fixe) ; fonctions locales `wilcoxonSigned`, `avgRank`, `spearmanRho`, `holm`, sans Statistics Toolbox. Figures écrites dans `Opts.FigureFolder` (`SHRFigureFolder` = `Abstract 3/Figures` depuis MAIN ; tableaux Word dans `SHRTableFolder` = `Abstract 3/Tables`). Feuille `Resume` avec IC 95 % de la moyenne (t de Student via `betaincinv`, sans Statistics Toolbox), feuille `Tableau_abstract` (une ligne par famille et plage : moyenne [IC 95 %] et n en PRE et en POST) et figure `SHR_Formulas_moyenne_IC` (moyenne et IC 95 % par famille et plage, pour le diapo). `ComputeClinicalContributionsFromDatabase` fournit pour cela `Curves.GH_<C>_signed`, non utilisé ailleurs. Sortie `SHR_Formulas.xlsx` dans le même dossier : feuilles `SHR` (mêmes lignes que le template), `Composantes` (repos et pic) et `Resume` (médiane, quartiles, moyenne, écart-type), et figure `SHR_Formulas.png` / `.pdf` (un panneau par famille, PRE / POST, points, médiane, Q1-Q3, repère 2:1 d'Inman). Scaption (ANALYTIC2) seule par défaut pour l'abstract (`Opts.Tasks`) : la flexion est écartée (GH ZXY peu fiable) et le `SHR_Curves.xlsx` du dossier de l'abstract ne contient plus que les feuilles `analytic2`.
+**SHR (scoping review, novembre 2026).** Depuis le 26.11.2026, `SHR_Curves.xlsx` est écrit par le registre (`Registre_Epaule/shr_curves.py`, projet `TPC2_SHR` : critères du projet E02_01 et aucun saut de cardan GH ni ST, bouton « Générer » SHR_Curves.xlsx) dans `SHRDataFolder` (`05_Ressources/01_Data/01_Etudes/TPC2_SHR_calculation_rTSA`), sans relire les .mat ; même fichier que la fonction ci-dessous (vérifié sur 189 épaules, écart au plus 0,00005°, arrondi du registre). `Analyses/TPC2_SHR/MAIN_TPC2.m` ne lance que `TestSHRFormulas(SHRDataFolder, ...)`. `Multi/Analyses/TPC2_SHR/ExportSHRCurvesFromDatabase.m` (contrôle) : courbes HT, GH et ST point par point (101 points, 0 à 100 % du cycle), PRE et POST, flexion (ANALYTIC1) et scaption (ANALYTIC2), pour les patients et le côté retenu de `PostureDataFile` (mêmes lignes que la feuille `Cinematique`). Aucun recalcul : ce sont les courbes de `ComputeClinicalContributionsFromDatabase` (cycle retenu `BestCycle`, angle signé, voir « Convention de signe des courbes »), obtenues avec `Opts.Export = false` et `Opts.Plot = false` (troisième sortie `Curves`). Excel `SHRCurvesOutputFile` (`SHR_Curves.xlsx`) : une feuille par tâche et articulation (`analytic1_Humerothoracique`...) et une feuille `Cycle_retenu` (cycle, alerte). Renvoie `SHR.ANALYTIC1/2` (matrices patients x 101), l'entrée des formules de SHR.
+`Multi/Analyses/TPC2_SHR/TestSHRFormulas.m` lit le `SHR_Curves.xlsx` validé dans `SHRAbstractFolder` (dossier de l'abstract ISB 2027) et calcule, sur la montée du bras (repos = 3 premiers points, pic = 10 points autour du maximum de HT, mêmes points pour HT, GH et ST), une formule par famille : A GH:ST = ΔGH / ΔST, B TH:ST = ΔHT / ΔST, C TH:GH au pic = HT_pic / GH_pic (GH mesuré directement ; ratio vide si |dénominateur| < 1°). GH est pris **signé et orienté** (feuille `*_Glenohumerale_signe` de l'export, sens fixé par tâche et par côté = sens majoritaire de la cohorte) : `abs()` repliait GH quand l'angle de repos est du côté de zéro opposé au mouvement (16 des 18 GH:ST négatifs). ST est aussi pris **signé et orienté** (feuille `*_ST_signe`, brut `ST_<C>_raw` de Clinical, non corrigé) : en scaption il diminue chez tous les patients mais part légèrement positif et traverse zéro dans 77 sessions sur 326, ce qui réduisait ΔST avec `abs()` (B négatifs à 60°). HT reste en `abs()` comme `Data_posture`. Sessions exclues si HT monte de moins de 15° (`Opts.MinElevation`). Plages d'élévation `Opts.Ranges` ([début fin] en HT, NaN = repos / maximum individuel) : rest–individual max, rest–90°, rest–120°, 20–90° et 20–120° pour A et B (colonnes `_rest_max`, `_rest_90`, `_rest_120`, `_20_90`, `_20_120`), C au pic ; à un angle, GH et ST sont pris quand HT franchit l'angle sur la montée, vide si HT part au-dessus de l'angle de début ou n'atteint pas l'angle de fin ; la figure montre une position par plage avec le nombre de patients appariés PRE / POST. Intervalles d'analyse sur la montée rest–individual max (`shrIntervals`) : pente de régression (GH sur ST, HT sur ST) et moyenne des incréments de 10° (colonnes `_reg`, `_incmean`, dans le tableau et les figures) ; fenêtre fixe 30–90° (plage `_30_90`) ; incréments de 10° (`Opts.IncEdges`), brackets de 30° (`Opts.Brackets`), cumulatif depuis le repos et courbe continue (rapport des dérivées de polynômes de degré 3 de GH(HT) et ST(HT), vide si |dST/dHT| < 0.1) aux angles `Opts.Grid` : feuilles `Intervalles` (une ligne par session, intervalle, famille et angle) et `Intervalles_resume` (n, moyenne, IC 95 %, médiane, quartiles), figure `SHR_Formulas_intervalles` (moyenne et IC 95 % en fonction de HT, n ≥ 10). PNG à 300 dpi : MATLAB R2026a superpose parfois les chiffres d'un libellé d'axe selon sa position en pixels, préférer le PDF pour le diapo. Tests (feuille `Tests`, colonnes ajoutées à `Tableau_abstract`) : PRE vs POST par Wilcoxon signé apparié (exact si n ≤ 50 sans ex aequo, sinon approximation normale, comme `scipy.stats.wilcoxon` par défaut), correction de Holm sur toutes les colonnes de la tâche ; rho de Spearman entre chaque méthode et la référence rest–individual max de sa famille, par condition (descriptif) ; méthode vs référence, statut ignoré (différence méthode − référence moyennée par patient sur ses sessions PRE et POST, différence moyenne [IC 95 %] et Wilcoxon sur les valeurs par patient, Holm sur les 14 comparaisons ; comparaison sur les mêmes patients, non biaisée par la sélection des plages à angle fixe) ; fonctions locales `wilcoxonSigned`, `avgRank`, `spearmanRho`, `holm`, sans Statistics Toolbox. Figures écrites dans `Opts.FigureFolder` (`SHRFigureFolder` = `Abstract 3/Figures` depuis MAIN_TPC2 ; tableaux Word dans `SHRTableFolder` = `Abstract 3/Tables`). Feuille `Resume` avec IC 95 % de la moyenne (t de Student via `betaincinv`, sans Statistics Toolbox), feuille `Tableau_abstract` (une ligne par famille et plage : moyenne [IC 95 %] et n en PRE et en POST) et figure `SHR_Formulas_moyenne_IC` (moyenne et IC 95 % par famille et plage, pour le diapo). `ComputeClinicalContributionsFromDatabase` fournit pour cela `Curves.GH_<C>_signed`, non utilisé ailleurs. Sortie `SHR_Formulas.xlsx` dans le même dossier : feuilles `SHR` (mêmes lignes que le template), `Composantes` (repos et pic) et `Resume` (médiane, quartiles, moyenne, écart-type), et figure `SHR_Formulas.png` / `.pdf` (un panneau par famille, PRE / POST, points, médiane, Q1-Q3, repère 2:1 d'Inman). Scaption (ANALYTIC2) seule par défaut pour l'abstract (`Opts.Tasks`) : la flexion est écartée (GH ZXY peu fiable) et le `SHR_Curves.xlsx` du dossier de l'abstract ne contient plus que les feuilles `analytic2`.
 
 Épaules asymptomatiques : avec `Opts.AsymptomaticSelection` (passé par
-`MAIN_MULTI_Protocol_01.m`, voir section « Épaules asymptomatiques »), une
+`MAIN_MULTI.m`, voir section « Épaules asymptomatiques »), une
 feuille séparée `Posture_Asymptomatic`, une ligne par épaule/tâche pour la
 seule condition retenue : `Numero, PatientID, Side, Task, Condition,
 Inclination_deg, SIR_deg, Moroder` (SIR/Moroder du côté
@@ -609,11 +648,11 @@ affiche `Épaules asymptomatiques retrouvées : X / N`. La feuille `Posture`
 est inchangée. Les trajectoires
 marqueurs n'étant pas gardées dans la base (`FilterTrialForDatabase.m`), toute
 autre définition de l'inclinaison (fenêtre, projection, marqueurs) demande de
-relancer `MAIN_MULTI_Protocol_01.m`.
+relancer `MAIN_MULTI.m`.
 
 ## Autre reporting : qualité de la reconstruction du CoR (SCoRE)
 
-`Multi/Core/ComputeCoRQualityFromDatabase.m` recharge `PatientDatabase.mat` et
+`Multi/Valeurs/ComputeCoRQualityFromDatabase.m` recharge `PatientDatabase.mat` et
 lit, pour chaque patient/côté analysé, la qualité de la calibration du centre
 de rotation glénohuméral (SCoRE, Ehrig et al. 2006) déjà calculée pendant le run
 C3D (`Core/CoR/ComputeSCoRE.m`) :
@@ -634,7 +673,7 @@ patient/côté, PRE et POST côte à côte :
 `SCoRE_Residual_PRE_mean_mm/_max_mm/_nFrames`, `ClusterRMS_Scapula_PRE_mm`,
 `ClusterRMS_Humerus_PRE_mm`, `Flag_PRE` (idem POST). `Flag` = `OK` /
 `A verifier` selon `ThresholdMM` (30 mm par défaut, appelé avec 30 depuis
-`MAIN_MULTI_Protocol_01.m`) appliqué au résidu moyen. **Ce seuil n'est pas
+`MAIN_MULTI.m`) appliqué au résidu moyen. **Ce seuil n'est pas
 validé** (aucune référence dans le code : les distances à un CT gold standard
 de `ComputeCTGoldStandardCoR.m`, ~20-28 mm, ne sont pas la même métrique) ; à
 ajuster d'après le graphe. Figure : bar chart trié par pire résidu, PRE en
@@ -642,7 +681,7 @@ rouge/POST en bleu, ligne au seuil.
 
 ## Autre reporting : validité des courbes HT/HG/GH/ST/TX
 
-`Multi/Core/ComputeCurveQualityFromDatabase.m` détecte les courbes angulaires
+`Multi/Valeurs/ComputeCurveQualityFromDatabase.m` détecte les courbes angulaires
 cycle-normalisées anormales pour HT, HG, GH, ST et TX (ANALYTIC1/2, PRE/POST),
 avec les MÊMES courbes que les sorties clinical/functional (`abs()` par cycle
 puis moyenne des cycles) et les mêmes joints/DOF. Callable à tout moment :
@@ -681,7 +720,7 @@ mouvement de sens opposé.
 
 ## Autre reporting : éligibilité de l'épaule controlatérale
 
-`Multi/Core/ComputeContralateralEligibilityFromDatabase.m` recharge
+`Multi/Valeurs/ComputeContralateralEligibilityFromDatabase.m` recharge
 `PatientDatabase.mat` et évalue, pour l'épaule **controlatérale** (opposée
 au côté analysé/opéré, `Database(i).Side`) de chaque patient, 3 critères
 d'éligibilité comme épaule de référence asymptomatique :
@@ -706,7 +745,7 @@ champ(s) ayant déclenché un `Non`, pour vérification manuelle facile.
 
 ## Autre reporting : infos démographiques/cliniques patient
 
-`Multi/Core/ComputePatientInfos.m` + `Multi/IO/ExportPatientInfos.m`
+`Multi/Traitement/ComputePatientInfos.m` + `Multi/Traitement/ExportPatientInfos.m`
 exportent, dans un 2e fichier Excel (`PatientInfosFile`), un résumé par
 patient : ID (initiales), Genre/Latéralité (1/0), Age/Taille/Masse/IMC en
 PRE/POST, et un score de douleur EVA (moyenne des 4 tâches ANALYTIC côté
@@ -721,7 +760,7 @@ D'abord choisir où : est-ce que le calcul a besoin d'un état qui n'existe
 que PENDANT le run C3D (ex: `c3dFiles`, comme `ComputeDataAvailability.m`),
 ou seulement de valeurs déjà calculées dans `Trial` (`.Segment`, `.Joint`,
 `.Euler`, `.rcycle`/`.lcycle`...) ? Dans le 2e cas (le plus courant),
-préférer une fonction `Multi/Core/ComputeXxxFromDatabase.m` (voir
+préférer une fonction `Multi/Valeurs/ComputeXxxFromDatabase.m` (voir
 `ComputeClinicalContributionsFromDatabase.m` comme modèle) : le calcul tourne en quelques
 secondes sur toute la cohorte au lieu de re-router par `runProtocol01`/C3D,
 et reste callable à tout moment sans rien relancer.
@@ -731,10 +770,10 @@ et reste callable à tout moment sans rien relancer.
    en bas de `ComputeClinicalContributionsFromDatabase.m` comme modèle : une entrée par côté,
    gestion des cas manquants avec `NaN`).
 2. L'appeler pour chaque patient/condition :
-   - Depuis `PatientDatabase.mat` : une fonction `Multi/Core/ComputeMaMetriqueFromDatabase.m`
+   - Depuis `PatientDatabase.mat` : une fonction `Multi/Valeurs/ComputeMaMetriqueFromDatabase.m`
      (voir `ComputeClinicalContributionsFromDatabase.m` comme modèle) qui charge le `.mat` et
      boucle sur `Database(i).PRE.Trial`/`.POST.Trial`.
-   - Depuis le run C3D live : dans `MAIN_MULTI_Protocol_01.m`, juste après
+   - Depuis le run C3D live : dans `MAIN_MULTI.m`, juste après
      l'appel à `runProtocol01()`.
 3. Ajouter les champs correspondants au struct accumulateur (`Results` ou
    équivalent, au début du script, dans les deux blocs d'initialisation NaN

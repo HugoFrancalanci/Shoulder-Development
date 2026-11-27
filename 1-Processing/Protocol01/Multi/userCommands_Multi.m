@@ -8,7 +8,7 @@
 % Reference  :   To be defined
 % Date       :   August 2026
 % -------------------------------------------------------------------------
-% Configuration lue par MAIN_MULTI_Protocol_01.m avant de lancer le
+% Configuration lue par MAIN_MULTI.m avant de lancer le
 % traitement. Modifier ce fichier pour choisir les patients et le côté à
 % traiter, sans toucher au script principal.
 % -------------------------------------------------------------------------
@@ -331,13 +331,15 @@ SkipKinematics = false;
 % bureau du PC, hors OneDrive, qui devient la référence du projet une fois
 % terminé (tous les Excels sources du projet au même endroit, Valeurs\) :
 %   ProjectsRoot\<ProjectCode>\
-%     Patients\<n°>_<ID>_<côté>\   PRE\ et POST\ : copie des C3D de Processed\
-%                                  et de Session.xlsx utilisés ; <ID>_<côté>.mat
-%                                  (un .mat par épaule au lieu des parties)
-%     Valeurs\                     Excels de sortie (ResultsFolder) et, dans
-%                                  Valeurs\Cache, les valeurs calculées une fois
-%                                  et relues par les sections de résultats
+%     Patients\<n°>_<ID>_<côté>\   <ID>_<côté>.mat (essais complets), cycles.mat
+%                                  (lu par les étapes 2 et 3), valeurs.mat (valeurs
+%                                  de l'épaule), etat.json (sources et version du
+%                                  code de chaque étape : recalcul sur changement)
+%     Valeurs\                     Excels de sortie (ResultsFolder) et Registre\
 %     projet.json                  réglages du run, commit du code, replis sur Rab
+% Plus de copie des C3D depuis la phase 4 de PLAN_REFONTE.md : les empreintes
+% des sources sont dans les archives et etat.json (les dossiers PRE\ et POST\
+% des anciens runs peuvent être supprimés)
 % StockageProjet = false : ancienne base en parties (Database_<n>_..._partXofN.mat),
 % rangée elle aussi dans Valeurs\ du projet. ProjectCode : voir plus haut
 % (projet du registre). Le registre lit le dossier du même nom (page du projet).
@@ -347,15 +349,14 @@ SkipKinematics = false;
 StockageProjet = true;
 ProjectsRoot   = fullfile(getenv('USERPROFILE'), 'Desktop', 'Projets_epaule');
 ProjectFolder  = fullfile(ProjectsRoot, ProjectCode);
-% ResultsFolder : Excels de sortie du run (et dossiers Cache, Registre, Controle_courbes)
+% ResultsFolder : Excels de sortie du run (et dossiers Registre, Controle_courbes)
 ResultsFolder  = fullfile(ProjectFolder, 'Valeurs');
-% CopyInputFiles : copie des C3D de Processed\ et de Session.xlsx dans le projet
-CopyInputFiles = StockageProjet;
-% RecomputeValues : true pour recalculer depuis les .mat même si Valeurs\Cache
-% est à jour (sinon recalcul seulement quand un .mat est plus récent)
-RecomputeValues = false;
-CacheFolder     = fullfile(ResultsFolder, 'Cache');
-% Signe des courbes : Core/Orientation.m (convention anatomique du côté
+% RecomputeAll : true pour tout refaire (étape 1 traitement et étape 2
+% valeurs) ; false (défaut) : seules les épaules dont les sources ou le code
+% ont changé depuis leur etat.json sont refaites, annoncées avant le calcul
+% (PLAN_REFONTE.md, phase 4). RECALCUL_TOUT=1 (variable d'environnement) le force.
+RecomputeAll = ~isempty(getenv('RECALCUL_TOUT')) && ~strcmp(getenv('RECALCUL_TOUT'), '0');
+% Signe des courbes : Valeurs/Orientation.m (convention anatomique du côté
 % droit, sans abs ; remplace depuis le 26.11.2026 la correction des courbes
 % ST et TX inversées et sa référence figée InversionReference_STTX.csv)
 
@@ -395,7 +396,7 @@ PostureOutputFile = fullfile(ResultsFolder, 'Posture_Summary.xlsx');
 % PostureDataFile : données de l'article E02_01 (feuilles Posture, Cinematique...
 % et _Asym), entrée de CorrelatePostureROM, InclinationClassification,
 % AsymptomaticComparison, PlotMeanCurvesFromDatabase, CheckCurvesFromDatabase
-% et ExportSHRCurvesFromDatabase, lu par Core/ReadPostureSheet.m (ancien
+% et ExportSHRCurvesFromDatabase, lu par Outils/ReadPostureSheet.m (ancien
 % format ou feuille Analyse du registre). Généré par le registre (projet
 % E02_01, fichier de sortie de la carte « Fichiers de sortie » : épaules
 % retenues par les critères du projet) et rangé dans le dossier de données de l'étude sur OneDrive
@@ -436,7 +437,7 @@ DataAvailabilityFile = fullfile(ResultsFolder, 'DataAvailability_Summary.xlsx');
 ContralateralEligibilityFile = fullfile(ResultsFolder, 'ContralateralEligibility_Summary.xlsx');
 
 % RegistreFolder : export des résultats par épaule pour le registre local
-% (resultats.csv, courbes.csv, run.json, voir IO/ExportRegistre.m)
+% (resultats.csv, courbes.csv, run.json, voir Registre/ExportRegistre.m)
 RegistreFolder = fullfile(ResultsFolder, 'Registre');
 
 % SaveDatabase : true pour sauvegarder .mat
