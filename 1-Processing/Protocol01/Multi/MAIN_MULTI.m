@@ -330,15 +330,22 @@ for iBatch = 1:nBatches
                 if isempty(Database.Numero), continue; end % patient introuvable ou en erreur aux deux séances
                 dossierEpaule = fullfile(DatabaseFile, shoulderFolderName(Database.Numero, Database.PatientID, Database.Side));
                 if ~isfolder(dossierEpaule), mkdir(dossierEpaule); end
+                % .mat anonymes (décision du 28.11.2026, Outils/AnonymiseShoulder.m) :
+                % ni nom, ni prénom, ni date de naissance (l'âge reste) ; le
+                % fichier du tuteur et le registre font le lien avec le patient
+                [A, ~, restes] = AnonymiseShoulder(struct('Database', Database));
+                if restes > 0, error('MAIN_MULTI:anonyme', '%s : nom encore présent après anonymisation', dossierEpaule); end
                 save(fullfile(dossierEpaule, sprintf('%s_%s.mat', Database.PatientID, strjoin(Database.Side, ''))), ...
-                    'Database', '-v7.3', '-nocompression');
+                    '-struct', 'A', '-v7.3', '-nocompression');
                 RabFallbackPerPatient{batchIdx(k)} = rabFallbackSides(Database);
                 % cycles.mat : extrait lu par les étapes 2 et 3 (cycles, PostureSummary,
                 % Session, Patient, Pathology ; Traitement/ExtractCycles.m), avec la
                 % disponibilité des données et les infos de l'épaule (controles.csv)
-                Database = ExtractCycles(Database);
-                Disponibilite = BatchDataAvail{k}; InfosPatient = BatchPatientInfos(k); %#ok<NASGU>
-                save(fullfile(dossierEpaule, 'cycles.mat'), 'Database', 'Disponibilite', 'InfosPatient', '-v7.3', '-nocompression');
+                [A, ~, restes] = AnonymiseShoulder(struct('Database', ExtractCycles(Database), ...
+                    'Disponibilite', {BatchDataAvail{k}}, 'InfosPatient', BatchPatientInfos(k)));
+                if restes > 0, error('MAIN_MULTI:anonyme', '%s : nom encore présent dans cycles.mat', dossierEpaule); end
+                save(fullfile(dossierEpaule, 'cycles.mat'), '-struct', 'A', '-v7.3', '-nocompression');
+                clear A
                 % etat.json : sources et version du code de l'étape 1 ; une épaule
                 % en erreur n'a pas d'état à jour et sera retraitée au prochain run
                 if isempty(BatchErrorLog{k})
@@ -347,6 +354,7 @@ for iBatch = 1:nBatches
                     E.etape1 = struct('code', VersionCode.Etape1, 'commit', VersionCode.Commit, ...
                         'code_modifie_non_commite', VersionCode.Modifie, ...
                         'date', char(datetime('now', 'Format', 'yyyy-MM-dd''T''HH:mm:ss')));
+                    E.anonyme = char(datetime('now', 'Format', 'yyyy-MM-dd''T''HH:mm:ss')); % .mat anonymes (lu par les archives du registre)
                     ShoulderState('ecrire', dossierEpaule, E);
                 end
             end

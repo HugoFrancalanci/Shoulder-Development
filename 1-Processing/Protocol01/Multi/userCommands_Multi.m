@@ -29,6 +29,10 @@ end
 % reçoit les résultats en fin de run (ExportRegistre). '' pour s'en passer ;
 % s'il ne répond pas (fermé, autre machine), la liste écrite ci-dessous sert.
 RegistreURL = 'http://127.0.0.1:8765';
+% EPAULE_SANS_REGISTRE (variable d'environnement) : essai sans le registre,
+% liste écrite ci-dessous (numéros de la cohorte complète), même pour un
+% projet d'essai (EPAULE_PROJET)
+if ~isempty(getenv('EPAULE_SANS_REGISTRE')), RegistreURL = ''; end
 
 % ProjectCode : code du projet du registre (page Projets). Le registre donne
 % les épaules retenues par ce projet (critères et exclusions) avec leur

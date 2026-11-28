@@ -358,6 +358,11 @@ try
 catch
     age = NaN; gender = NaN;
 end
+% .mat anonymes (Outils/AnonymiseShoulder.m, 28.11.2026) : plus de date de
+% naissance, âge à l'examen gardé dans Patient.age (même calcul)
+if isnan(age) && isfield(d.(condition).Patient, 'age') && isnumeric(d.(condition).Patient.age)
+    age = d.(condition).Patient.age;
+end
 end
 
 % Age/sex/side-specific mean active shoulder ROM (degrees), from Gill et

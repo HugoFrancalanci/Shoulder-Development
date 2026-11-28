@@ -280,3 +280,26 @@ toutes, et par un commit (fait par l'utilisateur). Aucune relance complète sans
     d'état »), c'est la relance complète de la phase 5.
 - Copies `PRE\` et `POST\` des 207 épaules de COHORTE supprimées le 27.11.2026 avec l'accord de l'utilisateur (414 dossiers,
   5 592 C3D et 414 Session.xlsx, 32,4 Go ; les originaux restent dans le dossier Data sur OneDrive). COHORTE : 22,2 Go.
+
+## 13. Phase 5, relance complète (28.11.2026)
+
+- Premier run (commit 6949d55, `RECALCUL_TOUT=1`, 36,8 min) : registre arrêté, donc liste de `userCommands_Multi.m`
+  (206 épaules, n°207 non retraitée). Valeurs et courbes identiques au run précédent, tolérance 0 (148 453 valeurs,
+  42 125 courbes) ; seuls écarts, 35 cellules Date de la disponibilité (date de la liste du fichier au lieu de celle du
+  registre). Recette notée « code modifié » : deux fichiers non suivis ajoutés pendant le run.
+- Décision du 28.11.2026 : aucun `.mat` ne garde le nom, le prénom ni la date de naissance du patient (le fichier du
+  tuteur et le registre font le lien). `Outils\AnonymiseShoulder.m` : `Patient.lastname` et `firstname` vidés (champs
+  gardés), `Patient.dob` remplacée par `Patient.age` (âge à l'examen, même calcul que l'étape 2), initiales de
+  `InfosPatient.ID` vidées, nom et prénom remplacés par ANONYME dans tout texte (chemins). Section 1 : les deux `.mat`
+  sont anonymisés avant l'écriture, `etat.json` note la date (`anonyme`) ; `Outils\AnonymiseShoulderFiles.m` le fait
+  sur place pour des `.mat` plus anciens. `Modules\Eligibilite.m` lit `Patient.age` quand la date de naissance manque.
+  `EPAULE_SANS_REGISTRE=1` : essai sur la liste du fichier, même pour un projet d'essai.
+- Contrôle (5 épaules, n° 1, 2, 3, 8, 11, projet d'essai) : sorties identiques à COHORTE, tolérance 0 (QualiteCourbes
+  exclue), âges de l'éligibilité compris ; aucun nom dans les textes des `.mat` anonymes (recherche témoin sur l'original :
+  noms trouvés).
+- Sens de GH et ST de `TestSHRFormulas` (sens majoritaire repos vers pic, par tâche et par côté) recalculé sur les 207
+  épaules : identique à `Orientation.Sens` (GH +1 en flexion, −1 en scaption ; ST −1).
+- Archives du registre : `cycles.mat` et `etat.json` des épaules retenues dans l'archive, `.mat` complets déposés sur le
+  SSD une fois par contenu, copie de l'archive sur le SSD (config.json `ssd`) ; rien n'est copié sans date `anonyme`.
+- Second run, registre allumé, `RECALCUL_TOUT=1` : voir le compte rendu ci-dessous. Après le commit de ces changements,
+  un run sans changement (quelques minutes) écrit la recette propre (projet.json et run.json au nouveau commit).
