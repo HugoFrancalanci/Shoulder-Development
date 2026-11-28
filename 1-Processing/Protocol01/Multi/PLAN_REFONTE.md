@@ -301,5 +301,17 @@ toutes, et par un commit (fait par l'utilisateur). Aucune relance complète sans
   épaules : identique à `Orientation.Sens` (GH +1 en flexion, −1 en scaption ; ST −1).
 - Archives du registre : `cycles.mat` et `etat.json` des épaules retenues dans l'archive, `.mat` complets déposés sur le
   SSD une fois par contenu, copie de l'archive sur le SSD (config.json `ssd`) ; rien n'est copié sans date `anonyme`.
-- Second run, registre allumé, `RECALCUL_TOUT=1` : voir le compte rendu ci-dessous. Après le commit de ces changements,
-  un run sans changement (quelques minutes) écrit la recette propre (projet.json et run.json au nouveau commit).
+- Second run (commit 6da4acb, registre allumé, `RECALCUL_TOUT=1`, 41 min) : 207 épaules, `.mat` anonymes, recette
+  propre. Une seule différence avec la sortie d'avant la phase 5 : un texte d'éligibilité où « de » était devenu
+  ANONYME (particule d'un nom). Corrections d'`AnonymiseShoulder.m` :
+  - particules et mots de moins de 3 lettres jamais remplacés seuls (13 épaules retraitées) ;
+  - segment du dossier du patient dans les chemins (« NOM Prénom_<ID> » du dossier Data, dont l'orthographe diffère
+    parfois de Session.xlsx) remplacé en entier par `ANONYME_<ID>` : appliqué sur place aux 207 épaules
+    (`AnonymiseShoulderFiles`, qui enregistre seulement si quelque chose change), puis étape 2 recalculée ;
+  - mot entier écrit en plages de lettres (`\p{L}` inconnu de MATLAB : « Omarthrose » devenait « OmarthANONYME ») :
+    2 épaules retraitées.
+- Contrôle final : sorties identiques à celles d'avant la phase 5 (148 453 valeurs, 42 125 courbes, 27 738 contrôles,
+  tolérance 0) ; base du registre identique sur toutes les tables de données ; 414 `.mat` relus : aucun nom ni prénom
+  (liste du registre), 414 dossiers du patient remplacés, aucun mot courant abîmé.
+- Reste : commit des deux fichiers d'`Outils\` corrigés, puis un run sans changement (environ 3 min) qui écrit la
+  recette au nouveau commit (15 épaules ont été écrites avec ces corrections non commitées, code identique).

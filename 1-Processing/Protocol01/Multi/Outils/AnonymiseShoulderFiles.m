@@ -40,13 +40,13 @@ for i = 1:numel(d)
         chemin = fullfile(dossier, f(k).name);
         try
             S = load(chemin);
-            if ~aDesNoms(S)
-                lignes(end + 1, :) = {d(i).name, f(k).name, 'déjà anonyme', 0, 0}; %#ok<AGROW>
-                continue;
-            end
             [S, n, restes] = AnonymiseShoulder(S);
             if restes > 0
                 error('%d texte(s) gardent encore le nom après remplacement', restes);
+            end
+            if n == 0 % rien à changer (déjà anonyme, dossiers du patient compris)
+                lignes(end + 1, :) = {d(i).name, f(k).name, 'déjà anonyme', 0, 0}; %#ok<AGROW>
+                continue;
             end
             temp = [chemin, '.anonyme.tmp'];
             save(temp, '-struct', 'S', '-v7.3', '-nocompression');
@@ -72,23 +72,4 @@ R = cell2table(lignes, 'VariableNames', {'dossier', 'fichier', 'statut', 'rempla
 fprintf('Anonymisation : %d fichiers anonymisés, %d déjà anonymes, %d erreurs (%.1f min)\n', ...
     sum(strcmp(R.statut, 'anonymisé')), sum(strcmp(R.statut, 'déjà anonyme')), ...
     sum(startsWith(R.statut, 'erreur')), toc(t0) / 60);
-end
-
-% =========================================================================
-function oui = aDesNoms(S)
-% Vrai si une séance garde un nom, un prénom ou la date de naissance
-oui = false;
-if ~isfield(S, 'Database'), return; end
-plein = @(P, f) isfield(P, f) && ~isempty(strtrim(char(string(P.(f)))));
-for i = 1:numel(S.Database)
-    for c = {'PRE', 'POST'}
-        if isfield(S.Database(i), c{1}) && isstruct(S.Database(i).(c{1})) && isfield(S.Database(i).(c{1}), 'Patient') ...
-                && isstruct(S.Database(i).(c{1}).Patient)
-            P = S.Database(i).(c{1}).Patient;
-            if plein(P, 'lastname') || plein(P, 'firstname') || isfield(P, 'dob')
-                oui = true; return;
-            end
-        end
-    end
-end
 end
