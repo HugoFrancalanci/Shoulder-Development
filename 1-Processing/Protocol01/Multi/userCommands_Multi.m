@@ -327,6 +327,24 @@ AsymptomaticSelection = { ...
     '558792', 'L', 'POST', '2026'; ... % 164
     '66072', 'L', 'POST', '2026'; ... % 181
     };
+% Liste tenue dans le registre depuis la refonte (décisions 1 et 2, page
+% Exports pour le pipeline) : elle remplace celle ci-dessus, qui ne sert
+% plus que si le registre ne répond pas
+if ~isempty(RegistreURL)
+    try
+        RegA = webread([RegistreURL, '/api/matlab/asymptomatic_selection'], weboptions('Timeout', 3));
+        if isstruct(RegA) && all(isfield(RegA, {'id', 'cote', 'condition', 'seance'}))
+            AsymptomaticSelection = [{RegA.id}', {RegA.cote}', {RegA.condition}', {RegA.seance}'];
+            fprintf('Épaules asymptomatiques : %d lues sur le registre\n', size(AsymptomaticSelection, 1));
+        else
+            fprintf('Épaules asymptomatiques : registre sans liste, liste de userCommands_Multi.m gardée (%d)\n', ...
+                size(AsymptomaticSelection, 1));
+        end
+    catch ME
+        fprintf('Épaules asymptomatiques : registre injoignable (%s), liste de userCommands_Multi.m gardée (%d)\n', ...
+            ME.message, size(AsymptomaticSelection, 1));
+    end
+end
 
 % SkipKinematics : true pour sauter le calcul cinématique
 SkipKinematics = false;

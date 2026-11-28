@@ -313,5 +313,23 @@ toutes, et par un commit (fait par l'utilisateur). Aucune relance complète sans
 - Contrôle final : sorties identiques à celles d'avant la phase 5 (148 453 valeurs, 42 125 courbes, 27 738 contrôles,
   tolérance 0) ; base du registre identique sur toutes les tables de données ; 414 `.mat` relus : aucun nom ni prénom
   (liste du registre), 414 dossiers du patient remplacés, aucun mot courant abîmé.
-- Reste : commit des deux fichiers d'`Outils\` corrigés, puis un run sans changement (environ 3 min) qui écrit la
-  recette au nouveau commit (15 épaules ont été écrites avec ces corrections non commitées, code identique).
+- Commit 54135a1 des corrections, puis run sans changement : recette propre (projet.json et run.json au commit
+  54135a1, aucun code modifié), sorties identiques.
+
+## 14. Fin de la transition (28.11.2026, soir)
+
+- Archives E02_01 (189 épaules, 5 853 sources) et TPC2_SHR (182 épaules, 5 638 sources) faites sans clôture, recette
+  complète ; `cycles.mat` des épaules dans chaque archive, `.mat` complets déposés sur le SSD (189 fichiers, 19,6 Go,
+  ceux de TPC2 déjà présents), copie de chaque archive sur le SSD.
+- Décisions 1 et 2 : épaules asymptomatiques tenues dans le registre (table `selection_asympto`, créée une fois depuis
+  `AsymptomaticSelection`, page Exports pour le pipeline), lues par `userCommands_Multi.m`
+  (`/api/matlab/asymptomatic_selection`) ; la liste du fichier ne sert que si le registre ne répond pas. Contrôle :
+  liste identique au fichier, base du registre identique, run sans recalcul (empreinte des options inchangée), sorties
+  identiques ; ajout et retrait testés sur la page.
+- Décision 3 : Excels Summary générés par le registre depuis sa base (carte « Résultats du pipeline en Excel » de la
+  page Export, 7 classeurs, 9 615 valeurs recoupées avec `resultats.csv` sans écart). MATLAB les écrit encore dans
+  `COHORTE\Valeurs` (copiés dans les archives) ; les retirer de MATLAB reste possible plus tard.
+- `data_posture.py` et `shr_curves.py` (registre) rangés dans `anciens/` : plus appelés, fichiers de sortie des projets.
+- Sources : copie du dossier Data d'OneDrive sur le SSD (`D:\PhD\Sources`), en deux passes (fichiers locaux par
+  robocopy, puis fichiers en ligne seulement par `copie_en_ligne.ps1`, qui les remet en ligne seulement après copie) ;
+  contrôle à la demande sur la page Archivage (`/api/copie_sources`).
