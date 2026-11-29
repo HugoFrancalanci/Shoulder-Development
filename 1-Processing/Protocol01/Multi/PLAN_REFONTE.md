@@ -182,7 +182,8 @@ toutes, et par un commit (fait par l'utilisateur). Aucune relance complète sans
 ## 8. Phase 0 (27.11.2026)
 
 - Référence figée : `Desktop\Projets_epaule\_REFERENCES\COHORTE_Valeurs_20261126_03d6dcf\` (lecture seule,
-  `MANIFEST.txt` avec dates, commits et empreintes SHA-256).
+  `MANIFEST.txt` avec dates, commits et empreintes SHA-256). Refonte terminée : déplacée le 29.11.2026 sur le SSD,
+  `D:\PhD\Archives\_REFERENCES\` (avec `outils_controle`).
 - Comparateur : `Tests\CompareToReference.m`. Sur un sous-ensemble d'épaules, exclure `QualiteCourbes`
   (`Exclure = {'QualiteCourbes', 'QualiteCourbesAsym', 'CurveQuality_Summary.xlsx'}`) : ses mesures sont relatives à
   la courbe moyenne des épaules du run.

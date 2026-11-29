@@ -93,7 +93,7 @@ rangés par étape du calcul, aucun calcul modifié).
 - **`Tests/`** — `CompareToReference.m` : compare un dossier `Valeurs\` à une
   référence figée (valeurs, courbes point par point, Excels Summary ; tolérance,
   rapport des écarts). Référence de la refonte :
-  `Desktop\Projets_epaule\_REFERENCES\COHORTE_Valeurs_20261126_03d6dcf\`.
+  `D:\PhD\Archives\_REFERENCES\COHORTE_Valeurs_20261126_03d6dcf\` (SSD, déplacée du Bureau le 29.11.2026).
 - **`RedCap/`** — copie locale du prototype Python (Spyder) d'export REDCap ;
   la version de référence à jour (avec sa notice) vit sur OneDrive, hors
   dépôt git.
