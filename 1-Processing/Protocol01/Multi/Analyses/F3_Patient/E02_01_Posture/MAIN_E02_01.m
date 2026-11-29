@@ -32,7 +32,7 @@ addpath(multi);
 addpath(fullfile(multi, 'Traitement'));
 addpath(fullfile(multi, 'Valeurs'));
 addpath(fullfile(multi, 'Outils'));
-addpath(fullfile(multi, 'Analyses', 'E02_01_Posture'));
+addpath(fullfile(multi, 'Analyses', 'F3_Patient', 'E02_01_Posture'));
 run(fullfile(multi, 'userCommands_Multi.m')); % PostureDataFile, sorties, DatabaseFile, PatientSelection, DataFolder
 
 %% H2 : posture PRE x élévation (HT, HG), 48 corrélations
@@ -64,9 +64,10 @@ IllustrationInfo = PlotMeasureIllustrations(Folder, PatientSelection, DataFolder
 
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()
-% Chemin de Protocol01/ (4 niveaux au-dessus de ce script :
-% Protocol01/Multi/Analyses/E02_01_Posture/MAIN_E02_01.m)
-remonter = @(f) fileparts(fileparts(fileparts(fileparts(f))));
+% Chemin de Protocol01/ (5 niveaux au-dessus de ce script :
+% Protocol01/Multi/Analyses/F3_Patient/E02_01_Posture/MAIN_E02_01.m, analyses
+% rangées par facteur depuis le 29.11.2026, PLAN_FACTEURS.md phase 4)
+remonter = @(f) fileparts(fileparts(fileparts(fileparts(fileparts(f)))));
 candidate = remonter(mfilename('fullpath'));
 if isfolder(fullfile(candidate, 'Multi', 'Valeurs'))
     toolboxFolder = candidate;

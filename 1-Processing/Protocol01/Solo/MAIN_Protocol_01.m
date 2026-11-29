@@ -46,11 +46,13 @@ addpath(fullfile(Folder.toolbox, 'Core', 'Thorax'));
 addpath(fullfile(Folder.toolbox, 'Core', 'SHR'));
 addpath(fullfile(Folder.toolbox, 'Init'));
 addpath(fullfile(Folder.toolbox, 'IO'));
-addpath(fullfile(Folder.toolbox, 'Plot'));
-addpath(fullfile(Folder.toolbox, 'Templates'));
-addpath(fullfile(Folder.toolbox, 'Tests'));
-addpath(fullfile(Folder.toolbox, 'Tests', 'CoR'));
-addpath(fullfile(Folder.toolbox, 'Tests', 'Thorax'));
+% Validation d'une séance (Solo\ : ce script, figures, tests ; PLAN_FACTEURS.md
+% phase 4) ; userCommands.txt reste dans Protocol01, commun au multi
+Folder.solo          = fullfile(Folder.toolbox, 'Solo');
+addpath(fullfile(Folder.solo, 'Plot'));
+addpath(fullfile(Folder.solo, 'Tests'));
+addpath(fullfile(Folder.solo, 'Tests', 'CoR'));
+addpath(fullfile(Folder.solo, 'Tests', 'Thorax'));
 disp(' ');
 
 % Short path
@@ -71,7 +73,7 @@ disp(' ');
 % PROCESS DATA
 % -------------------------------------------------------------------------
 cd(Folder.toolbox);
-txtFile      = 'userCommands.txt';
+txtFile      = 'userCommands.txt';   % réglages du traitement, communs au solo et au multi (Protocol01)
 userCommands = fileread(txtFile);
 eval(userCommands);
 

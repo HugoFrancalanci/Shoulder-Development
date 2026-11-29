@@ -32,7 +32,7 @@ multi = fullfile(Folder.toolbox, 'Multi');
 addpath(multi);
 addpath(fullfile(multi, 'Valeurs'));
 addpath(fullfile(multi, 'Outils'));
-addpath(fullfile(multi, 'Analyses', 'TPC2_SHR'));
+addpath(fullfile(multi, 'Analyses', 'F5_SHR', 'TPC2_SHR'));
 run(fullfile(multi, 'userCommands_Multi.m')); % SHRDataFolder, SHRFigureFolder
 
 %% Formules de SHR
@@ -42,9 +42,10 @@ SHRFormulas = TestSHRFormulas(SHRDataFolder, struct('FigureFolder', SHRFigureFol
 
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()
-% Chemin de Protocol01/ (4 niveaux au-dessus de ce script :
-% Protocol01/Multi/Analyses/TPC2_SHR/MAIN_TPC2.m)
-remonter = @(f) fileparts(fileparts(fileparts(fileparts(f))));
+% Chemin de Protocol01/ (5 niveaux au-dessus de ce script :
+% Protocol01/Multi/Analyses/F5_SHR/TPC2_SHR/MAIN_TPC2.m, analyses rangées par
+% facteur depuis le 29.11.2026, PLAN_FACTEURS.md phase 4)
+remonter = @(f) fileparts(fileparts(fileparts(fileparts(fileparts(f)))));
 candidate = remonter(mfilename('fullpath'));
 if isfolder(fullfile(candidate, 'Multi', 'Valeurs'))
     toolboxFolder = candidate;

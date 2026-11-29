@@ -32,7 +32,7 @@ function V = ComputeShoulderValues(ShoulderFile, Opts, Familles)
 
 if nargin < 2, Opts = struct(); end
 if nargin < 3 || isempty(Familles)
-    Familles = {'QualiteCoR', 'QualiteCourbes', 'Eligibilite', 'Clinique', 'Fonctionnel', 'Brut', 'Quaternion', 'Posture'};
+    Familles = {'QualiteCoR', 'QualiteCourbes', 'Eligibilite', 'Clinique', 'Fonctionnel', 'Brut', 'Quaternion', 'Posture', 'SHR'};
 end
 if ~isfield(Opts, 'AsymptomaticSelection'), Opts.AsymptomaticSelection = {}; end
 if ~isfield(Opts, 'ThresholdMM') || isempty(Opts.ThresholdMM), Opts.ThresholdMM = 30; end
@@ -51,6 +51,7 @@ for f = Familles
         case 'Brut',           V.Brut           = Modules.Brut.epaule(D);
         case 'Quaternion',     V.Quaternion     = Modules.Quaternion.epaule(D);
         case 'Posture',        V.Posture        = Modules.Posture.epaule(D, oA);
+        case 'SHR',            V.SHR            = Modules.SHR.epaule(D, ShoulderFile);
         otherwise, error('ComputeShoulderValues:famille', 'Famille inconnue : %s', f{1});
     end
 end

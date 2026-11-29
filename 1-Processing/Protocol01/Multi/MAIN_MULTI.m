@@ -523,6 +523,13 @@ RawCurves = Modules.Brut.cohorte(P.Brut);
 % Posture : inclinaison thoracique et classification de Moroder
 [PostRes, PostAsym, PostThx, PostThxAsym] = Modules.Posture.cohorte(P.Posture, PostureOutputFile, ResultsFolder, OptsContrib);
 
+%% 2.5 SHR (facteur 5)
+% Robert-Lachaine et al. 2015 (Core/SHR/ComputeSHR.m, étape 1) : SHR moyen
+% entre 30 et 90 deg de HT, montée et descente, cycle retenu, flexion et
+% scaption ; les autres formules (familles A, B, C) sont des analyses du
+% projet TPC2 : Analyses/F5_SHR/TPC2_SHR (TestSHRFormulas)
+SHRRes = Modules.SHR.cohorte(P.SHR);
+
 %% 3. Registre : export des résultats par épaule et mise à jour du site
 % Résultats et courbes des sections ci-dessus déjà lancées (une section non
 % lancée est simplement absente de l'export) ; voir Registre/ExportRegistre.m
@@ -549,6 +556,7 @@ if exist('FuncAsymCurves', 'var'), RegCourbes.FonctionnelAsym = FuncAsymCurves; 
 if exist('RawCurves', 'var'),      RegCourbes.Brut            = RawCurves;      end
 if exist('QuatRes', 'var'),        RegTables.Quaternion       = QuatRes;        end
 if exist('QuatCurves', 'var'),     RegCourbes.Quaternion      = QuatCurves;     end
+if exist('SHRRes', 'var'),         RegTables.SHR              = SHRRes;         end
 % Thorax en élévation (feuilles Thorax_Flexion_Signed de Posture_Summary.xlsx),
 % sources Thorax et ThoraxAsym (Registre/ThoraxRows.m)
 if exist('PostThx', 'var'),        RegTables.Thorax           = ThoraxRows(PostThx, false);    end
@@ -702,7 +710,7 @@ end
 function P = mergeShoulderValues(V)
 % Parties de toutes les épaules concaténées par famille (Valeurs/MergeParts.m),
 % dans l'ordre des épaules (ShoulderFiles)
-familles = {'QualiteCoR', 'QualiteCourbes', 'Eligibilite', 'Clinique', 'Fonctionnel', 'Brut', 'Quaternion', 'Posture'};
+familles = {'QualiteCoR', 'QualiteCourbes', 'Eligibilite', 'Clinique', 'Fonctionnel', 'Brut', 'Quaternion', 'Posture', 'SHR'};
 P = struct();
 for f = familles
     P.(f{1}) = [];

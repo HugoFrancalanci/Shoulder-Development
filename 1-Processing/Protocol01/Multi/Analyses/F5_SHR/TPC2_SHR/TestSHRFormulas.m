@@ -87,7 +87,8 @@
 %           feuille Resume (n, exclues, médiane, Q1, Q3, moyenne,
 %           écart-type, négatifs)
 % -------------------------------------------------------------------------
-% Dependencies : BestCycle
+% Dependencies : BestCycle, SHRFormulas (même dossier : plages, angles,
+%                ratios, intervalles)
 % -------------------------------------------------------------------------
 % This work is licensed under the Creative Commons Attribution -
 % NonCommercial 4.0 International License. To view a copy of this license,
@@ -116,7 +117,7 @@ if ~isfield(Opts, 'Brackets')  || isempty(Opts.Brackets),  Opts.Brackets  = [30 
 if ~isfield(Opts, 'Grid')      || isempty(Opts.Grid),      Opts.Grid      = 30:10:170;           end
 if ~isfield(Opts, 'ContDegree')   || isempty(Opts.ContDegree),   Opts.ContDegree   = 3;          end
 if ~isfield(Opts, 'ContMinSlope') || isempty(Opts.ContMinSlope), Opts.ContMinSlope = 0.1;        end
-[rngSfx, rngLbl] = rangeNames(Opts.Ranges);
+[rngSfx, rngLbl] = SHRFormulas.rangeNames(Opts.Ranges);
 % Colonnes A / B : plages, puis intervalles à une valeur par patient
 allSfx = [rngSfx, {'_reg', '_incmean'}];
 allLbl = [rngLbl, {'regression slope', 'increments 10° (mean)'}];
@@ -186,8 +187,8 @@ for iT = 1:numel(tasks)
             % l'angle ou ne l'atteint pas avant le pic
             va = NaN(1, 2 * numel(angles));
             for a = 1:numel(angles)
-                va(2 * a - 1) = atAngle(ht, ghs, angles(a), ip);
-                va(2 * a)     = atAngle(ht, sts, angles(a), ip);
+                va(2 * a - 1) = SHRFormulas.atAngle(ht, ghs, angles(a), ip);
+                va(2 * a)     = SHRFormulas.atAngle(ht, sts, angles(a), ip);
             end
             rows(end + 1, :) = [{numeros(k), s{1}, taskLabel{iT}, upper(conds{iC}), ip}, num2cell([v, va])]; %#ok<AGROW>
             asc{end + 1, 1} = {ht(1:ip), ghs(1:ip), sts(1:ip)}; %#ok<AGROW>
@@ -230,7 +231,7 @@ end
 % 3) Ratios (vides pour les sessions exclues)
 for iF = 1:numel(famCol), SHR.(famCol{iF}) = NaN(height(SHR), 1); end
 for i = find(cellfun(@isempty, SHR.Exclu))'
-    SHR.C_THGH(i) = ratio(SHR.HT_peak(i), SHR.GH_peak(i), Opts.MinDelta); % TH:GH au pic (angles)
+    SHR.C_THGH(i) = SHRFormulas.ratio(SHR.HT_peak(i), SHR.GH_peak(i), Opts.MinDelta); % TH:GH au pic (angles)
     % A et B pour chaque plage : HT, GH, ST au début (repos ou point où HT
     % franchit l'angle) et à la fin (pic ou point où HT franchit l'angle)
     for r = 1:size(Opts.Ranges, 1)
@@ -238,8 +239,8 @@ for i = find(cellfun(@isempty, SHR.Exclu))'
         p1 = rangePoint(SHR, i, Opts.Ranges(r, 2), 'peak');
         if any(isnan([p0, p1])), continue; end
         dST = p1(3) - p0(3);
-        SHR.(['A_GHST', rngSfx{r}])(i) = ratio(p1(2) - p0(2), dST, Opts.MinDelta);   % GH:ST
-        SHR.(['B_THST', rngSfx{r}])(i) = ratio(p1(1) - p0(1), dST, Opts.MinDelta);   % TH:ST
+        SHR.(['A_GHST', rngSfx{r}])(i) = SHRFormulas.ratio(p1(2) - p0(2), dST, Opts.MinDelta);   % GH:ST
+        SHR.(['B_THST', rngSfx{r}])(i) = SHRFormulas.ratio(p1(1) - p0(1), dST, Opts.MinDelta);   % TH:ST
     end
 end
 
@@ -249,7 +250,7 @@ end
 disc = cell(0, 7);
 for i = find(cellfun(@isempty, SHR.Exclu))'
     h = asc{i}{1}; g = SHR.GH_sign(i) * asc{i}{2}; s = SHR.ST_sign(i) * asc{i}{3};
-    I = shrIntervals(h, g, s, SHR.HT_rest(i), SHR.GH_rest(i), SHR.ST_rest(i), Opts);
+    I = SHRFormulas.intervals(h, g, s, SHR.HT_rest(i), SHR.GH_rest(i), SHR.ST_rest(i), Opts);
     SHR.A_GHST_reg(i) = I.Areg;     SHR.B_THST_reg(i) = I.Breg;
     SHR.A_GHST_incmean(i) = I.Ainc; SHR.B_THST_incmean(i) = I.Binc;
     if ~isempty(I.rows)
@@ -606,70 +607,6 @@ for iT = 1:numel(taskLabel)
 end
 end
 
-% Intervalles d'analyse d'une session sur la montée (h : HT, g : GH et s :
-% ST signés orientés, du repos au pic ; h0, g0, s0 : valeurs au repos) :
-%   regression : pente de g sur s (A) et de h sur s (B), toute la montée ;
-%   increments : ratio dans chaque tranche [e(k) e(k+1)] de IncEdges (A :
-%     ΔGH/ΔST, B : ΔHT/ΔST), + moyenne des tranches du patient (Ainc, Binc) ;
-%   brackets   : idem sur les tranches de Brackets ;
-%   cumulative : ratio du repos jusqu'à chaque angle de Grid ;
-%   continuous : rapport des dérivées de GH(HT) et ST(HT) (polynômes de degré
-%     ContDegree ajustés sur la montée) à chaque angle de Grid ; vide si
-%     |dST/dHT| < ContMinSlope.
-% Angles lus là où HT franchit l'angle sur la montée (atAngle, règle
-% stricte). rows : {Interval, Family, From, To, Value} (From NaN = repos).
-function I = shrIntervals(h, g, s, h0, g0, s0, Opts)
-I = struct('Areg', NaN, 'Breg', NaN, 'Ainc', NaN, 'Binc', NaN, 'rows', {cell(0, 5)});
-ip = numel(h);
-if max(s) - min(s) >= Opts.MinDelta
-    pA = polyfit(s, g, 1); pB = polyfit(s, h, 1);
-    I.Areg = pA(1); I.Breg = pB(1);
-end
-allAng = unique([Opts.IncEdges, Opts.Brackets, Opts.Grid]);
-G = arrayfun(@(a) atAngle(h, g, a, ip), allAng);
-S = arrayfun(@(a) atAngle(h, s, a, ip), allAng);
-at = @(a) find(allAng == a, 1);
-R = cell(0, 5);
-% Incréments et brackets
-specs = {'increments', Opts.IncEdges; 'brackets', Opts.Brackets};
-inc = NaN(0, 2);
-for sp = 1:size(specs, 1)
-    e = specs{sp, 2};
-    for k = 1:numel(e) - 1
-        i0 = at(e(k)); i1 = at(e(k + 1));
-        if isnan(S(i0)) || isnan(S(i1)), continue; end
-        dS = S(i1) - S(i0);
-        a = ratio(G(i1) - G(i0), dS, Opts.MinDelta); b = ratio(e(k + 1) - e(k), dS, Opts.MinDelta);
-        R(end + 1, :) = {specs{sp, 1}, 'A', e(k), e(k + 1), a}; %#ok<AGROW>
-        R(end + 1, :) = {specs{sp, 1}, 'B', e(k), e(k + 1), b}; %#ok<AGROW>
-        if sp == 1, inc(end + 1, :) = [a b]; end %#ok<AGROW>
-    end
-end
-if ~isempty(inc), I.Ainc = mean(inc(:, 1), 'omitnan'); I.Binc = mean(inc(:, 2), 'omitnan'); end
-% Cumulatif depuis le repos
-for a = Opts.Grid
-    ia = at(a);
-    if isnan(S(ia)), continue; end
-    R(end + 1, :) = {'cumulative', 'A', NaN, a, ratio(G(ia) - g0, S(ia) - s0, Opts.MinDelta)}; %#ok<AGROW>
-    R(end + 1, :) = {'cumulative', 'B', NaN, a, ratio(a - h0, S(ia) - s0, Opts.MinDelta)}; %#ok<AGROW>
-end
-% Continu : dérivées des polynômes GH(HT) et ST(HT)
-if ip >= Opts.ContDegree + 2 && max(h) - min(h) >= 10
-    [pg, ~, mu] = polyfit(h, g, Opts.ContDegree);
-    [ps, ~, ~]  = polyfit(h, s, Opts.ContDegree);   % même centrage mu (même h)
-    for a = Opts.Grid
-        if a <= h(1) || a > max(h), continue; end
-        z  = (a - mu(1)) / mu(2);
-        dg = polyval(polyder(pg), z) / mu(2);
-        dsv = polyval(polyder(ps), z) / mu(2);
-        if abs(dsv) < Opts.ContMinSlope, va = NaN; vb = NaN; else, va = dg / dsv; vb = 1 / dsv; end
-        R(end + 1, :) = {'continuous', 'A', a, a, va}; %#ok<AGROW>
-        R(end + 1, :) = {'continuous', 'B', a, a, vb}; %#ok<AGROW>
-    end
-end
-I.rows = R;
-end
-
 % Figure des intervalles par angle (pour le diapo) : lignes A (GH:ST) et B
 % (TH:ST), colonnes increments, brackets, cumulative, continuous ; moyenne
 % et IC 95 % en fonction de HT (centre de la tranche, ou angle), PRE orange
@@ -736,19 +673,6 @@ for i = 1:numel(famCol)
     end
     k = find(cellfun(@(s) endsWith(famCol{i}, s), rngSfx), 1);   % suffixe par suffixe
     if ~isempty(k), rngNames{i} = rngLbl{k}; end
-end
-end
-
-% Suffixe de colonne et libellé de chaque plage [début fin] (NaN = repos /
-% maximum individuel) : [NaN NaN] -> '_rest_max', 'rest–individual max' ;
-% [NaN 90] -> '_rest_90', 'rest–90°' ; [20 120] -> '_20_120', '20–120°'
-function [sfx, lbl] = rangeNames(R)
-sfx = cell(1, size(R, 1)); lbl = sfx;
-for r = 1:size(R, 1)
-    if isnan(R(r, 1)), s0 = 'rest'; l0 = 'rest'; else, s0 = sprintf('%d', R(r, 1)); l0 = s0; end
-    if isnan(R(r, 2)), s1 = 'max'; l1 = 'individual max'; else, s1 = sprintf('%d', R(r, 2)); l1 = [s1, '°']; end
-    sfx{r} = ['_', s0, '_', s1];
-    lbl{r} = [l0, '–', l1];
 end
 end
 
@@ -840,27 +764,10 @@ x = betaincinv(0.05, df / 2, 0.5);
 t = sqrt(df * (1 - x) / x);
 end
 
-% =========================================================================
-% Valeur de x quand HT franchit l'angle theta sur la montée (points 1 à ip),
-% interpolation linéaire entre les deux points encadrants ; NaN si HT part
-% déjà au-dessus de theta ou ne l'atteint pas avant le pic
-function v = atAngle(ht, x, theta, ip)
-v = NaN;
-i = find(ht(1:ip) >= theta, 1);
-if isempty(i) || i == 1, return; end
-f = (theta - ht(i - 1)) / (ht(i) - ht(i - 1));
-v = x(i - 1) + f * (x(i) - x(i - 1));
-end
-
 % Nombre de patients avec une valeur en PRE et en POST pour une colonne
 function n = nPaired(SHR, task, fam)
 s  = strcmp(SHR.Task, task) & ~isnan(SHR.(fam));
 n  = numel(intersect(SHR.Numero(s & strcmp(SHR.Condition, 'PRE')), SHR.Numero(s & strcmp(SHR.Condition, 'POST'))));
-end
-
-% Ratio num / den, NaN si |den| < minDelta
-function r = ratio(num, den, minDelta)
-if abs(den) < minDelta, r = NaN; else, r = num / den; end
 end
 
 % Courbes d'une feuille de SHR_Curves.xlsx : Numero, matrice [patients x
