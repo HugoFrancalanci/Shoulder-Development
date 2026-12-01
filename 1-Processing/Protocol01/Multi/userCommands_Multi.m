@@ -441,9 +441,11 @@ InclinationOutputFile    = fullfile(Folder.toolbox, 'Multi', 'Results', 'Inclina
 % controlatérales, feuilles _Asym de PostureDataFile)
 AsymptomaticOutputFile   = fullfile(Folder.toolbox, 'Multi', 'Results', 'Asymptomatic_Comparison.xlsx');
 % ArticleFigureFolder : figures de l'article (PlotArticleFigures, une par
-% fichier, PDF / SVG / PNG) ; IllustrationFolder : illustrations des mesures
+% fichier, PDF / SVG / PNG), dans le dossier de publication (04_Outputs,
+% depuis le 01.12.2026) ; IllustrationFolder : illustrations des mesures
 % (PlotMeasureIllustrations), dans le dossier Results de l'article
-ArticleFigureFolder      = fullfile(ArticleFolder, 'Figures_article');
+ArticleFigureFolder      = fullfile(getenv('USERPROFILE'), 'OneDrive - Université de Genève', 'PhD Hugo', ...
+    '04_Outputs', '01_Publications', '01_Etude', '2026_Impact of thoracic posture rTSA', '01_Submission', 'Figures');
 IllustrationFolder       = fullfile(ArticleFolder, 'Illustrations');
 % CurveCheckFolder : sorties de CheckCurvesFromDatabase (QC_courbes.xlsx,
 % figures), dans Valeurs\ du projet avec les autres sorties

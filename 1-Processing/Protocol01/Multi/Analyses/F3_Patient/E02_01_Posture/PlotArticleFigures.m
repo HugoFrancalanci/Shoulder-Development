@@ -28,8 +28,11 @@
 %                        dans la console
 %                  Fig6 (H2) : inclinaison thoracique debout PRE x amplitude
 %                        HG, un fichier PRE et un fichier POST
-%                Format : 8.5 cm de large (une colonne), Arial 8 pt, palette
-%                Okabe-Ito (PRE orange, POST bleu, lisible par les
+%                  Fig7 (H2) : SIR PRE (Moroder, approximation cinématique)
+%                        x amplitude HG, même format que Fig6 (référence
+%                        scapulaire pour comparer l'inclinaison)
+%                Format : 8.5 cm de large (une colonne), Arial 8 pt, PRE
+%                rouge et POST bleu (contraste lisible par les
 %                daltoniens) ; export PDF vectoriel, SVG (Inkscape) et PNG
 %                600 dpi. Les fichiers existants du même nom sont remplacés
 %                (jamais les *_inkscape.svg).
@@ -58,7 +61,7 @@ U = PostureUtils;
 D = U.defs();
 
 % Style
-S.col  = [0.90 0.62 0.00; 0.00 0.45 0.70];   % PRE orange, POST bleu (Okabe-Ito)
+S.col  = [0.80 0.10 0.15; 0.00 0.45 0.70];   % PRE rouge, POST bleu (01.12.2026)
 S.font = 'Arial'; S.size = 8;
 S.grp  = {'PRE', 'POST'};
 
@@ -66,6 +69,7 @@ P     = U.readSheet(DataFile, 'Posture');
 numP  = U.getCol(P, 'Numero');
 K     = U.readSheet(DataFile, 'Cinematique');      % amplitudes (max moins min)
 stand = U.getCol(P, 'Inclinaison_thoracique_Pre_Calibration3');
+sir   = U.getCol(P, 'Rotation_scapulaire_interne_Pre');   % SIR (Moroder), assis, ANALYTIC2 PRE
 
 Info = struct('File', {}, 'Figure', {}, 'Task', {}, 'Group', {}, 'n', {}, 'Mean', {}, 'r', {}, 'p', {}, 'Slope', {});
 Share = struct('Task', {}, 'Component', {}, 'Group', {}, 'n', {}, 'Median', {}, 'CI95_low', {}, 'CI95_high', {}, ...
@@ -212,6 +216,25 @@ for td = D.task
         xlabel(ax, 'Preoperative standing thoracic inclination (°)');
         ylabel(ax, sprintf('%s %s', grpLabel{g}, hgLabel));
         Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig6_Inclination_vs_HG_%s_%s', S.grp{g}, td.label), Info);
+    end
+
+    % ---------- Fig7 : SIR PRE (Moroder) x amplitude HG, PRE et POST ----------
+    % Même format que Fig6, pour comparer l'inclinaison à la référence
+    % scapulaire (approximation cinématique de la SIR, assis, ANALYTIC2 PRE)
+    for g = 1:2
+        fig = newFig(S, 8.5, 7.5);
+        ax = axes('Parent', fig); hold(ax, 'on');
+        [n, r, p, b] = scatterFit(ax, sir, hg{g}, S.col(g, :), U);
+        % Marge en haut : la SIR est centrée (≈ 36°), le texte en haut à
+        % droite recouvrirait les points sans elle
+        yl = ylim(ax); ylim(ax, [yl(1), yl(1) + 1.25 * (yl(2) - yl(1))]);
+        text(ax, 0.97, 0.97, sprintf('n = %d\nr = %.2f, %s\nslope = %.2f °/°', n, r, fmtPen(p), b), ...
+            'Units', 'normalized', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'top', ...
+            'FontName', S.font, 'FontSize', S.size);
+        Info(end + 1) = row('Fig7', td.label, S.grp{g}, n, r, p, b, NaN); %#ok<AGROW>
+        xlabel(ax, 'Preoperative scapular internal rotation (°)');
+        ylabel(ax, sprintf('%s %s', grpLabel{g}, hgLabel));
+        Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig7_SIR_vs_HG_%s_%s', S.grp{g}, td.label), Info);
     end
 end
 disp(['Figures de l''article écrites dans : ', OutputFolder]);
