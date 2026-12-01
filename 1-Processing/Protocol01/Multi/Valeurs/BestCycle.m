@@ -5,7 +5,7 @@
 % -------------------------------------------------------------------------
 % Description:   Choix du cycle retenu pour les valeurs d'élévation (pic et
 %                amplitude), commun à ComputeClinicalContributionsFromDatabase
-%                et ComputeFunctionalContributionsFromDatabase pour que HT,
+%                et Modules.Fonctionnel pour que HT,
 %                HG, GH, ST et le thorax d'une même épaule viennent du même
 %                cycle (décomposition cohérente).
 %

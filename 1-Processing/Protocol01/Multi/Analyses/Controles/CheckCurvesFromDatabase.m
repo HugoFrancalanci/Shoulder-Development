@@ -19,7 +19,7 @@
 %                     mouvement attendu (Orientation.m), forme inversée ou atypique (corrélation avec la courbe
 %                     moyenne du groupe), ROM extrême (z robuste médiane /
 %                     MAD), cycles dispersés, verdict de
-%                     ComputeCurveQualityFromDatabase si fourni (hors verdict
+%                     Modules.QualiteCourbes si fourni (hors verdict
 %                     "Inversee" du thorax, dont la forme varie normalement) ;
 %                  2) pour HT et GH, une élévation 3D indépendante de la
 %                     séquence : angle entre l'axe long de l'humérus et l'axe
@@ -47,7 +47,7 @@
 %                             QC_courbes.xlsx et figures PNG ; '' = pas
 %                             d'export
 %           CurveQualityFiles (char ou cellstr, optionnel) Excel(s) de
-%                             ComputeCurveQualityFromDatabase (feuilles
+%                             Modules.QualiteCourbes (feuilles
 %                             Curve_Quality et/ou Curve_Quality_Asymptomatic)
 % Outputs : QC      (table) une ligne par épaule x session x tâche x mesure
 %           Summary (table) nombre de courbes signalées par population,
@@ -127,7 +127,7 @@ for g = 1:numel(grps)
     end
 end
 
-% Verdicts du pipeline (ComputeCurveQualityFromDatabase)
+% Verdicts du pipeline (Modules.QualiteCourbes)
 CQ = readCurveQuality(CurveQualityFiles);
 
 % -------------------------------------------------------------------------
@@ -377,7 +377,7 @@ for q = 1:size(X, 4)
 end
 end
 
-% Verdicts de ComputeCurveQualityFromDatabase : clé Numero|côté|tâche|session|mesure
+% Verdicts de Modules.QualiteCourbes : clé Numero|côté|tâche|session|mesure
 function CQ = readCurveQuality(files)
 CQ = containers.Map('KeyType', 'char', 'ValueType', 'any');
 for f = files(:)'

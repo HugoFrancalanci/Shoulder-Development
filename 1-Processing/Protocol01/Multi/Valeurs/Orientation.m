@@ -6,7 +6,7 @@
 % Description:   Convention de signe des courbes et des valeurs (HG, HT, GH,
 %                ST, TX), commune à toutes les fonctions qui lisent les
 %                angles d'Euler du DOF principal (Compute*Contributions,
-%                ComputeCurveQualityFromDatabase, CheckCurvesFromDatabase,
+%                Modules.QualiteCourbes, CheckCurvesFromDatabase,
 %                PlotMeanCurvesFromDatabase, ExportSHRCurvesFromDatabase).
 %                Remplace abs() et la correction des courbes ST / TX
 %                inversées (ApplyInversionCorrectionSTTX, retirée le

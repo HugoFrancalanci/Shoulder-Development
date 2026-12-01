@@ -5,7 +5,7 @@
 % -------------------------------------------------------------------------
 % Description:   Module « Posture » (paquet Modules) de l'étape 2 (Multi/PLAN_REFONTE.md,
 %                phase 2) : code de l'ancienne ComputePostureFromDatabase.m
-%                (en-tête de cette fonction pour le détail du calcul et des
+%                (son en-tête est repris plus bas pour le détail du calcul et des
 %                sorties), coupé en deux sans changement :
 %                  Modules.Posture.epaule(D, ...) : lignes d'une épaule (corps de la
 %                    boucle sur la base), appelée par ComputeShoulderValues ;
@@ -13,6 +13,71 @@
 %                    sur toutes les épaules, Excel, figures) à partir des
 %                    parties concaténées (MergeParts).
 %                Le nom du module est celui de la source dans resultats.csv.
+% Détail du calcul et des sorties : en-tête de l'ancienne ComputePostureFromDatabase.m
+% (enveloppe retirée le 01.12.2026, plus appelée depuis la refonte ; texte repris tel quel)
+% Description:   Rapport postural (inclinaison thoracique + classification
+%                de Moroder), calculé depuis PatientDatabase.mat plutôt
+%                qu'en repassant par les C3D. Même patron que
+%                Multi/Valeurs/ComputeClinicalContributionsFromDatabase.m.
+%
+%                Lit Trial(k).Joint(11).PostureSummary, déjà calculé
+%                pendant le run C3D par Protocol01/Core/Thorax/
+%                ComputeThoraxPosture.m (rien n'est recalculé ici) :
+%                  thoracic_curvature_angle : angle 3D TV8->CV7 vs verticale,
+%                      moyenne des 100 premières frames (0 deg = thorax
+%                      vertical)
+%                  SIR_R / SIR_L            : |ST DOF2 Y| (Joint 3 / 8),
+%                      moyenne des 100 premières frames - approximation
+%                      cinématique de la SIR de Moroder (CT), non validée
+%                  moroder_R / moroder_L    : Type A (<=36) / B (<=46) / C
+%                Les trajectoires marqueurs n'étant pas gardées dans la
+%                base (FilterTrialForDatabase.m), toute autre définition de
+%                l'inclinaison demande de relancer MAIN_MULTI.m.
+%
+%                Tâches : CALIBRATION3 (alias STATIC3 sur les sessions plus
+%                anciennes, reporté sous 'CALIBRATION3'), ANALYTIC1,
+%                ANALYTIC2 (la base garde aussi ANALYTIC3/4, non utilisées
+%                ici).
+%
+%                Callable à tout moment depuis la fenêtre de commande :
+%                  ComputePostureFromDatabase(DatabaseFile, OutputFile, ResultsFolder)
+% -------------------------------------------------------------------------
+% Inputs  : DatabaseFile  (char) chemin vers PatientDatabase.mat
+%           OutputFile    (char) chemin de l'Excel de sortie
+%           ResultsFolder (char, optionnel) dossier où se terminer (cd) une
+%                         fois l'export fait ; omis = pas de cd
+%           Opts          (struct, optionnel) AsymptomaticSelection (cell,
+%                         {} par défaut) : épaules asymptomatiques {ID, côté,
+%                         'PRE'/'POST', date} (voir userCommands_Multi.m),
+%                         exportées dans une feuille séparée
+% Outputs : Results (struct array) une ligne par patient/côté/tâche, PRE et
+%           POST côte à côte - aussi retourné pour exploitation directe
+%           AsymResults (struct array) une ligne par épaule asymptomatique/
+%           tâche, pour la seule condition retenue
+%           Fichier Excel écrit sur disque (feuilles 'Posture' et, si
+%           AsymptomaticSelection non vide, 'Posture_Asymptomatic')
+%           + 1 figure de distribution par tâche (PlotPostureDistribution :
+%           inclinaison, SIR, % types d'inclinaison I-A/I-B/I-C (moyenne
+%           ± 1 SD), % Moroder A/B/C - PRE vs
+%           POST vs asymptomatique ; SIR > 100 deg = outlier exclu)
+%           + corrélation inclinaison vs SIR par tâche/groupe
+%           (CorrelatePosture : Pearson, Spearman, p, régression ; feuille
+%           'Correlation_Incl_SIR' + 1 figure de nuages par tâche)
+%           ThxFlex (struct array) flexion thoracique signée pendant le
+%           geste, ANALYTIC1/2, PRE et POST, une ligne par patient/côté
+%           (summariseThoraxFlexion, lecture seule des cycles de la base) ;
+%           feuille 'Thorax_Flexion_Signed', colonnes au format de
+%           Data_posture.xlsx (ex. analytic1_TXflex_Change_Post), puis
+%           inclinaison latérale signée du thorax (DOF1 X, > 0 = du côté
+%           opposé au bras mesuré), colonnes <tâche>_TXlat_<stat>_<Pre|Post>
+%           (en scaption, le tronc compense surtout par l'inclinaison
+%           latérale)
+%           ThxFlexAsym (struct array) idem pour les épaules
+%           asymptomatiques (cycles du bras asymptomatique, session
+%           retenue seulement) ; feuille 'Thorax_Flexion_Signed_Asym',
+%           colonnes <tâche>_TXflex_<stat>_Asym + Condition
+% -------------------------------------------------------------------------
+% Dependencies : None
 % -------------------------------------------------------------------------
 % This work is licensed under the Creative Commons Attribution -
 % NonCommercial 4.0 International License. To view a copy of this license,

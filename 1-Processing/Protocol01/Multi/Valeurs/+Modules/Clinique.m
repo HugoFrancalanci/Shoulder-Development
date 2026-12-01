@@ -47,7 +47,7 @@ methods (Static)
     % Pas de pic pour le thorax : max |angle| n'a pas de sens quand la flexion
     % passe par zéro (il mélange la flexion au repos et l'extension au pic) ;
     % le thorax est décrit par son ROM (signal signé) et la flexion signée
-    % (ComputePostureFromDatabase.m)
+    % (Modules.Posture)
     % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
     % plus de TX (flexion / extension) : en scaption, c'est surtout par
     % l'inclinaison latérale que le tronc compense. Hors pourcentages
@@ -197,7 +197,7 @@ methods (Static)
     % Pas de pic pour le thorax : max |angle| n'a pas de sens quand la flexion
     % passe par zéro (il mélange la flexion au repos et l'extension au pic) ;
     % le thorax est décrit par son ROM (signal signé) et la flexion signée
-    % (ComputePostureFromDatabase.m)
+    % (Modules.Posture)
     % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
     % plus de TX (flexion / extension) : en scaption, c'est surtout par
     % l'inclinaison latérale que le tronc compense. Hors pourcentages
@@ -306,7 +306,7 @@ end
 %     coupled DOF here, not the one to report.
 %   ANALYTIC2 (coronal)  : the dominant motion is elevation/abduction, X,
 %     stored at position 1.
-% Same convention as ComputeContralateralEligibilityFromDatabase.m's HT
+% Same convention as Modules.Eligibilite's HT
 % criterion (dofHT=3 for ANALYTIC1, dofHT=1 for ANALYTIC2 - checked to
 % match, on purpose). ST/TX sequences aren't task-dependent at all, so
 % their DOF stays the same for both tasks.

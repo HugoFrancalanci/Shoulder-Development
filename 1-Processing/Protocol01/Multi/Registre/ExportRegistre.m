@@ -23,7 +23,7 @@
 %                    <ARTICULATION>_<PRE|POST>, ou <ARTICULATION>_ASYM
 %                    pour les épaules asymptomatiques (moment lu dans le
 %                    champ Condition). Données brutes (source « Brut »,
-%                    ComputeRawCurvesFromDatabase) : articulation et axe
+%                    Modules.Brut) : articulation et axe
 %                    dans le nom, HTX_PRE -> articulation HTX.
 %                  Les sources « ...Asym » et « Eligibilite » concernent
 %                  l'épaule controlatérale : le registre les rattache à

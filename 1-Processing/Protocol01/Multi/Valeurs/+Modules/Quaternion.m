@@ -5,7 +5,7 @@
 % -------------------------------------------------------------------------
 % Description:   Module « Quaternion » (paquet Modules) de l'étape 2 (Multi/PLAN_REFONTE.md,
 %                phase 2) : code de l'ancienne ComputeQuaternionCurvesFromDatabase.m
-%                (en-tête de cette fonction pour le détail du calcul et des
+%                (son en-tête est repris plus bas pour le détail du calcul et des
 %                sorties), coupé en deux sans changement :
 %                  Modules.Quaternion.epaule(D, ...) : lignes d'une épaule (corps de la
 %                    boucle sur la base), appelée par ComputeShoulderValues ;
@@ -13,6 +13,41 @@
 %                    sur toutes les épaules, Excel, figures) à partir des
 %                    parties concaténées (MergeParts).
 %                Le nom du module est celui de la source dans resultats.csv.
+% Détail du calcul et des sorties : en-tête de l'ancienne ComputeQuaternionCurvesFromDatabase.m
+% (enveloppe retirée le 01.12.2026, plus appelée depuis la refonte ; texte repris tel quel)
+% Description:   Angles 3D pour le registre (Registre_Epaule) : angle de
+%                rotation total issu des quaternions (Joint(i).QuatAngle,
+%                Protocol01/Core/ComputeQuaternionKinematics.m), sur le
+%                cycle retenu de chaque tâche, depuis la base du projet.
+%                Angle total de l'orientation relative des deux segments
+%                (0 à 180 deg), sans séquence d'Euler : pas de blocage de
+%                cardan, pas de signe (c'est une grandeur), un seul nombre
+%                par instant au lieu de trois angles. Complément des
+%                décompositions Clinique et Fonctionnel (angles d'Euler).
+%                Articulations : HT (Joint 1 / 6), GH (2 / 7), ST (3 / 8),
+%                thorax (11, partagé, repli sur l'autre champ de cycles
+%                comme BestCycle.raw) et HG (12 / 13). Correction du côté
+%                gauche déjà faite dans ComputeKinematics.m (HT, ST, HG).
+%                Cycle retenu : BestCycle.select (le même que les
+%                décompositions), 101 points.
+%                Valeurs : amplitude <ART>_<C>_deg = max - min sur le cycle
+%                retenu (BestCycle.range) ; pic <ART>_<C>_max_deg = angle
+%                total atteint (BestCycle.peak).
+%
+%                Callable à tout moment depuis la fenêtre de commande :
+%                  [QuatRes, QuatCurves] = ComputeQuaternionCurvesFromDatabase(DatabaseFile)
+%                puis RegTables.Quaternion / RegCourbes.Quaternion avant
+%                ExportRegistre (section « Registre » de MAIN_MULTI.m).
+% -------------------------------------------------------------------------
+% Inputs  : DatabaseFile (char) dossier Patients\ du projet (un .mat par
+%                        épaule) ou PatientDatabase.mat et ses parties
+% Outputs : Results (struct array) une ligne par épaule et par tâche :
+%           Numero, PatientID, Side, Task, <ART>_<PRE|POST>_deg et
+%           <ART>_<PRE|POST>_max_deg (ART = HT, GH, ST, TX, HG)
+%           Curves  (struct array, même indexation) : <ART>_<PRE|POST>,
+%           101 points
+% -------------------------------------------------------------------------
+% Dependencies : BestCycle.m
 % -------------------------------------------------------------------------
 % This work is licensed under the Creative Commons Attribution -
 % NonCommercial 4.0 International License. To view a copy of this license,

@@ -5,7 +5,7 @@
 % -------------------------------------------------------------------------
 % Description:   Module « Fonctionnel » (paquet Modules) de l'étape 2 (Multi/PLAN_REFONTE.md,
 %                phase 2) : code de l'ancienne ComputeFunctionalContributionsFromDatabase.m
-%                (en-tête de cette fonction pour le détail du calcul et des
+%                (son en-tête est repris plus bas pour le détail du calcul et des
 %                sorties), coupé en deux sans changement :
 %                  Modules.Fonctionnel.epaule(D, ...) : lignes d'une épaule (corps de la
 %                    boucle sur la base), appelée par ComputeShoulderValues ;
@@ -13,6 +13,71 @@
 %                    sur toutes les épaules, Excel, figures) à partir des
 %                    parties concaténées (MergeParts).
 %                Le nom du module est celui de la source dans resultats.csv.
+% Détail du calcul et des sorties : en-tête de l'ancienne ComputeFunctionalContributionsFromDatabase.m
+% (enveloppe retirée le 01.12.2026, plus appelée depuis la refonte ; texte repris tel quel)
+% Description:   Rapport de contributions fonctionnelles huméro-
+%                gravitationnelles (HG/GH/ST/TX), calculé depuis
+%                PatientDatabase.mat plutôt qu'en repassant par les C3D.
+%                Même patron que Multi/Valeurs/ComputeClinicalContributionsFromDatabase.m
+%                (voir ce fichier comme référence) : décomposition Euler.
+%                Seule différence : utilise HG (huméro-
+%                gravitationnel, Joint 12/13 - orientation absolue de
+%                l'humérus dans le référentiel patient-ICS/gravitationnel)
+%                comme référence d'amplitude globale au lieu de HT (huméro-
+%                thoracique, Joint 1/6).
+%
+%                DOF HG (Joint 12/13, séquence YXY) : contrairement à HT,
+%                la séquence n'est PAS conditionnée par la sous-tâche (le
+%                bloc ComputeKinematics.m ne teste que "contains(...,
+%                'ANALYTIC')", pas ANALYTIC1 vs ANALYTIC2) - DOF1 X
+%                (position 1) = élévation, pour ANALYTIC1 ET ANALYTIC2.
+%                Donc pas de mapping DOF par tâche pour HG (contrairement à
+%                HT). GH/ST/TX restent exactement les mêmes joints et les
+%                mêmes DOF (task-dépendant pour GH, fixes pour ST/TX) que
+%                dans ComputeClinicalContributionsFromDatabase.m - voir les
+%                commentaires de la fonction locale ComputeFunctionalContributions
+%                en bas de ce fichier pour le détail.
+%
+%                Fonction centralisée : la décomposition HG/GH/ST/TX
+%                (ComputeFunctionalContributions) et le tracé des courbes
+%                PRE/POST (PlotHGContributionsCurves) sont des fonctions
+%                locales, en bas du fichier - même organisation que le
+%                pendant HT.
+%
+%                Callable à tout moment depuis la fenêtre de commande
+%                (ou un script), sans rien relancer sur les C3D :
+%                  Modules.Fonctionnel(DatabaseFile, OutputFile, ResultsFolder)
+%
+%                Prérequis : avoir lancé MAIN_MULTI.m au moins
+%                une fois avec SaveDatabase=true (voir userCommands_Multi.m)
+%                pour générer PatientDatabase.mat.
+% -------------------------------------------------------------------------
+% Inputs  : DatabaseFile  (char) chemin vers PatientDatabase.mat
+%           OutputFile    (char) chemin de l'Excel de sortie (contributions
+%                         fonctionnelles)
+%           ResultsFolder (char, optionnel) dossier où se terminer (cd) une
+%                         fois l'export fait ; omis = pas de cd
+%           Opts          (struct, optionnel) AsymptomaticSelection (cell, {} par défaut) :
+%                         épaules asymptomatiques {ID, côté, 'PRE'/'POST',
+%                         date} (voir userCommands_Multi.m), tracées en vert
+%                         sur la figure des courbes et exportées dans la
+%                         feuille 'Functional_Asymptomatic' (une ligne par
+%                         épaule/tâche, colonnes <M>_ASYM_deg/_max_deg)
+% Outputs : Results (struct array) une ligne par patient/côté/tâche - aussi
+%           retourné pour exploitation directe sans repasser par l'Excel
+%           AsymResults (struct array) épaules asymptomatiques
+%           Curves (struct array, même indexation que Results) courbes
+%           HG/GH/ST/TX_<PRE|POST> du cycle retenu (101 points), signées
+%           dans la convention anatomique du côté droit (Orientation.m :
+%           jamais repliées par abs ; HG élévation négative, ST rotation
+%           latérale négative), pour ExportRegistre
+%           AsymCurves (struct array, même indexation que AsymResults)
+%           courbes HG/GH/ST/TX_ASYM des épaules asymptomatiques, avec
+%           Numero et Condition (export vers le registre)
+%           Fichier Excel écrit sur disque + une figure par tâche (courbes
+%           PRE/POST)
+% -------------------------------------------------------------------------
+% Dependencies : None
 % -------------------------------------------------------------------------
 % This work is licensed under the Creative Commons Attribution -
 % NonCommercial 4.0 International License. To view a copy of this license,
@@ -26,7 +91,7 @@ methods (Static)
     function P = epaule(D, Opts)
     % Lignes de résultats des épaules de D (struct Database d'un fichier,
     % une épaule en stockage par projet) : corps de l'ancienne boucle
-    % de ComputeFunctionalContributionsFromDatabase.m, sans changement
+    % de Modules.Fonctionnel, sans changement
     if nargin < 2 || isempty(Opts), Opts = struct(); end
     if ~isfield(Opts, 'AsymptomaticSelection'), Opts.AsymptomaticSelection = {}; end
 
@@ -45,7 +110,7 @@ methods (Static)
     % Pas de pic pour le thorax : max |angle| n'a pas de sens quand la flexion
     % passe par zéro (il mélange la flexion au repos et l'extension au pic) ;
     % le thorax est décrit par son ROM (signal signé) et la flexion signée
-    % (ComputePostureFromDatabase.m)
+    % (Modules.Posture)
     % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
     % plus de TX (flexion / extension) : en scaption, c'est surtout par
     % l'inclinaison latérale que le tronc compense. Hors pourcentages
@@ -173,7 +238,7 @@ methods (Static)
     function [Results, AsymResults, Curves, AsymCurves] = cohorte(P, OutputFile, ResultsFolder, Opts)
     % Toutes les épaules (P = parties des épaules concaténées, MergeParts) :
     % calculs de cohorte, Excel et figures de l'ancienne
-    % ComputeFunctionalContributionsFromDatabase.m, sans changement
+    % Modules.Fonctionnel, sans changement
     if nargin < 3, ResultsFolder = ''; end
     if nargin < 4 || isempty(Opts), Opts = struct(); end
     if ~isfield(Opts, 'AsymptomaticSelection'), Opts.AsymptomaticSelection = {}; end
@@ -193,7 +258,7 @@ methods (Static)
     % Pas de pic pour le thorax : max |angle| n'a pas de sens quand la flexion
     % passe par zéro (il mélange la flexion au repos et l'extension au pic) ;
     % le thorax est décrit par son ROM (signal signé) et la flexion signée
-    % (ComputePostureFromDatabase.m)
+    % (Modules.Posture)
     % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
     % plus de TX (flexion / extension) : en scaption, c'est surtout par
     % l'inclinaison latérale que le tronc compense. Hors pourcentages

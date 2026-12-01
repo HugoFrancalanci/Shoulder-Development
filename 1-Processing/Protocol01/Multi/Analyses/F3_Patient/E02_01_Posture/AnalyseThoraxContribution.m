@@ -9,7 +9,7 @@
 %
 %                1) Mouvement du thorax pendant le geste (feuille
 %                   'Cinematique_thorax', exportée par
-%                   ComputePostureFromDatabase) :
+%                   Modules.Posture) :
 %                   - flexion / extension : position au repos (Start, contrôle
 %                     vs inclinaison PRE), changement entre le repos et le pic
 %                     d'élévation HG (Change > 0 = le tronc se redresse) :

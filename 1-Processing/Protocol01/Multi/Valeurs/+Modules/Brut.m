@@ -5,7 +5,7 @@
 % -------------------------------------------------------------------------
 % Description:   Module « Brut » (paquet Modules) de l'étape 2 (Multi/PLAN_REFONTE.md,
 %                phase 2) : code de l'ancienne ComputeRawCurvesFromDatabase.m
-%                (en-tête de cette fonction pour le détail du calcul et des
+%                (son en-tête est repris plus bas pour le détail du calcul et des
 %                sorties), coupé en deux sans changement :
 %                  Modules.Brut.epaule(D, ...) : lignes d'une épaule (corps de la
 %                    boucle sur la base), appelée par ComputeShoulderValues ;
@@ -13,6 +13,39 @@
 %                    sur toutes les épaules, Excel, figures) à partir des
 %                    parties concaténées (MergeParts).
 %                Le nom du module est celui de la source dans resultats.csv.
+% Détail du calcul et des sorties : en-tête de l'ancienne ComputeRawCurvesFromDatabase.m
+% (enveloppe retirée le 01.12.2026, plus appelée depuis la refonte ; texte repris tel quel)
+% Description:   Données brutes pour le registre (Registre_Epaule) : les
+%                trois angles d'Euler (X, Y, Z) de chaque articulation, sur
+%                le cycle retenu de chaque tâche, depuis PatientDatabase.mat.
+%                Articulations : HT (Joint 1 / 6), GH (Joint 2 / 7),
+%                ST (Joint 3 / 8) du côté de l'épaule, et thorax (Joint 11,
+%                articulation partagée, repli sur l'autre champ de cycles
+%                comme BestCycle.raw).
+%                Angles SIGNÉS (pas d'abs, contrairement aux décompositions
+%                Clinique et Fonctionnel), rangés comme dans
+%                Protocol01/Core/ComputeKinematics.m : position 1 = X,
+%                2 = Y, 3 = Z, quelle que soit la séquence. Séquences :
+%                HT et GH ZXY (ANALYTIC1), XZY (ANALYTIC2), YXZ (ANALYTIC3/4) ;
+%                ST YXZ et thorax ZXY pour toutes les tâches.
+%                Cycle retenu : BestCycle.select (le même que les
+%                décompositions Clinique et Fonctionnel), 101 points ;
+%                moyenne des cycles si aucun cycle n'est retenu.
+%                Pas de correction des courbes inversées (données brutes).
+%
+%                Callable à tout moment depuis la fenêtre de commande :
+%                  RawCurves = ComputeRawCurvesFromDatabase(DatabaseFile)
+%                puis RegCourbes.Brut = RawCurves avant ExportRegistre
+%                (section « Registre » de MAIN_MULTI.m).
+% -------------------------------------------------------------------------
+% Inputs  : DatabaseFile (char) chemin vers PatientDatabase.mat (ou ses
+%                        parties _partXofY, détectées automatiquement)
+% Outputs : Curves (struct array) une ligne par épaule et par tâche :
+%           Numero, PatientID, Side, Task et les champs <ART><AXE>_<PRE|POST>
+%           de 101 points (ART = HT, GH, ST, TX ; AXE = X, Y, Z), lus par
+%           ExportRegistre.m (articulation « HTX », « GHY »...)
+% -------------------------------------------------------------------------
+% Dependencies : BestCycle.m
 % -------------------------------------------------------------------------
 % This work is licensed under the Creative Commons Attribution -
 % NonCommercial 4.0 International License. To view a copy of this license,

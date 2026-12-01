@@ -259,11 +259,11 @@ pour toutes les articulations d'une épaule et d'une tâche
 Amplitude = pic lissé moins minimum brut du cycle (le minimum, au bord du
 cycle, n'est pas lissé). Le cycle retenu et les alertes sont exportés
 (`Cycle_<C>`, `CycleAlert_<C>`) et affichés en console. Utilisé par
-`ComputeClinicalContributionsFromDatabase`, `ComputeFunctionalContributionsFromDatabase`
-(valeurs, courbes, correction ST/TX) et `ComputePostureFromDatabase` (thorax
+`ComputeClinicalContributionsFromDatabase`, `Modules.Fonctionnel`
+(valeurs, courbes, correction ST/TX) et `Modules.Posture` (thorax
 au pic HG, feuilles `TXflex`/`TXlat`). Restent volontairement sur la moyenne
-des cycles : `ComputeContralateralEligibilityFromDatabase` (sélection des
-épaules asymptomatiques, inchangée), `ComputeCurveQualityFromDatabase` et
+des cycles : `Modules.Eligibilite` (sélection des
+épaules asymptomatiques, inchangée), `Modules.QualiteCourbes` et
 `CheckCurvesFromDatabase` (contrôle qualité), et le script solo
 (`IO/ExportKinematicsSummary.m`).
 
@@ -281,7 +281,7 @@ axiale pour ANALYTIC3/4 — voir Protocol01/Core/ComputeKinematics.m et les
 commentaires de la fonction locale `ComputeClinicalContributions` en bas
 du fichier). ST/TX : DOF fixes pour ANALYTIC1/2 (ST upward rotation X, TX
 flexion Z), DOF2 Y pour ANALYTIC3/4 (ST protraction/rétraction, TX rotation
-axiale). Même convention que `ComputeContralateralEligibilityFromDatabase.m`
+axiale). Même convention que `Modules.Eligibilite`
 pour ANALYTIC1/2.
 Callable à tout moment depuis la fenêtre de commande, sans repasser par les
 C3D ni par `MAIN_MULTI.m`.
@@ -303,7 +303,7 @@ réalisée depuis la position de départ.
 « Convention de signe des courbes »), car la flexion du thorax passe souvent
 par zéro pendant le geste. Pas de pic pour le thorax (`max |angle|` mélangerait la
 flexion au repos et l'extension au pic) : le thorax est décrit par son range
-et par la flexion signée (`ComputePostureFromDatabase.m`).
+et par la flexion signée (`Modules.Posture`).
 
 **Inclinaison latérale du thorax (TXlat)** : colonnes `TXlat_PRE_deg`,
 `TXlat_POST_deg` (et `TXlat_ASYM_deg`), range sur l'angle signé du DOF1 X du
@@ -323,7 +323,7 @@ individuelles transparentes + moyenne en gras.
 
 ## Autre reporting : contributions fonctionnelles huméro-gravitationnelles (GH/ST/TX)
 
-`Multi/Valeurs/ComputeFunctionalContributionsFromDatabase.m` — même patron que
+`Multi/Valeurs/Modules.Fonctionnel` — même patron que
 `ComputeClinicalContributionsFromDatabase.m` ci-dessus, même décomposition
 **Euler** (pas quaternion), même struct `Results`/`Curves`, même export
 Excel, une figure PRE/POST par tâche. Seule différence : utilise **HG**
@@ -465,8 +465,8 @@ principales (`Clinical_Contributions`, `Functional_Contributions`) sont
 inchangées.
 
 **Contrôle qualité.** Même option passée à
-`ComputeCoRQualityFromDatabase` (5e argument) et
-`ComputeCurveQualityFromDatabase` (`Opts`) :
+`Modules.QualiteCoR` (5e argument) et
+`Modules.QualiteCourbes` (`Opts`) :
 
 * `CoR_Asymptomatic` (dans `CoRQuality_Summary.xlsx`) : une ligne par épaule,
   condition retenue seulement — résidu SCoRE du côté asymptomatique
@@ -482,7 +482,7 @@ inchangées.
 
 ## Autre reporting : posture (inclinaison thoracique + Moroder)
 
-`Multi/Valeurs/ComputePostureFromDatabase.m` recharge `PatientDatabase.mat` et lit
+`Multi/Valeurs/Modules.Posture` recharge `PatientDatabase.mat` et lit
 `Trial(k).Joint(11).PostureSummary`, déjà calculé pendant le run C3D par
 `Protocol01/Core/Thorax/ComputeThoraxPosture.m` (rien n'est recalculé) :
 
@@ -498,7 +498,7 @@ inchangées.
 `CALIBRATION3`), `ANALYTIC1` et `ANALYTIC2`. L'inclinaison est propre au thorax,
 donc identique pour les deux côtés d'un patient `RL`.
 
-`ComputePostureFromDatabase(DatabaseFile, PostureOutputFile, ResultsFolder, Opts)` :
+`Modules.Posture(DatabaseFile, PostureOutputFile, ResultsFolder, Opts)` :
 Excel `Posture_Summary.xlsx`, feuille `Posture`.
 
 **Figures** (`PlotPostureDistribution`, fonction locale) : une par tâche, 3x2,
@@ -519,7 +519,7 @@ distributions et des pourcentages Moroder, nombre d'exclus par groupe indiqué
 dans le titre. L'Excel, lui, garde toutes les valeurs telles quelles.
 
 **Flexion thoracique signée** (`summariseThoraxFlexion`, fonction locale de
-`ComputePostureFromDatabase`, 3e sortie `ThxFlex`) : lecture seule des cycles
+`Modules.Posture`, 3e sortie `ThxFlex`) : lecture seule des cycles
 déjà stockés (thorax `Joint(11).Euler` DOF3 Z, négatif = flexion, positif =
 extension ; pic d'élévation repéré sur HG `Joint(12/13)` DOF1), ANALYTIC1/2,
 PRE et POST. Sur le cycle retenu par `BestCycle.select` (le même que les
@@ -597,7 +597,7 @@ atypique (r avec la moyenne du groupe), ROM extrême (z robuste), cycles
 dispersés, écart entre l'angle d'Euler et l'élévation 3D de HT et GH
 (acos(cos DOF1 cos DOF3), indépendante de la séquence, avec l'angle du milieu
 au pic pour repérer le blocage de cardan), verdict de
-`ComputeCurveQualityFromDatabase` si fourni. Sorties dans `CurveCheckFolder`
+`Modules.QualiteCourbes` si fourni. Sorties dans `CurveCheckFolder`
 (OneDrive) : `QC_courbes.xlsx` (feuilles `QC_courbes`, `Synthese`, `Sauts` avec
 les valeurs de `Data_posture`), figures de contrôle par tâche et GH Euler vs
 3D. Renvoie aussi `Cycles` pour relancer sans relire la
@@ -673,7 +673,7 @@ relancer `MAIN_MULTI.m`.
 
 ## Autre reporting : qualité de la reconstruction du CoR (SCoRE)
 
-`Multi/Valeurs/ComputeCoRQualityFromDatabase.m` recharge `PatientDatabase.mat` et
+`Multi/Valeurs/Modules.QualiteCoR` recharge `PatientDatabase.mat` et
 lit, pour chaque patient/côté analysé, la qualité de la calibration du centre
 de rotation glénohuméral (SCoRE, Ehrig et al. 2006) déjà calculée pendant le run
 C3D (`Core/CoR/ComputeSCoRE.m`) :
@@ -688,7 +688,7 @@ SCoRE est faite une fois par session en poolant des essais fixes (`ANALYTIC2`,
 `ANALYTIC4`, `FUNCTIONAL1`, `FUNCTIONAL3` par défaut), puis réutilisée pour
 reconstruire tous les essais de la session (ANALYTIC1 inclus).
 
-`ComputeCoRQualityFromDatabase(DatabaseFile, CoRQualityOutputFile, ResultsFolder, ThresholdMM)` :
+`Modules.QualiteCoR(DatabaseFile, CoRQualityOutputFile, ResultsFolder, ThresholdMM)` :
 Excel `CoRQuality_Summary.xlsx`, feuille `CoR_Quality`, une ligne par
 patient/côté, PRE et POST côte à côte :
 `SCoRE_Residual_PRE_mean_mm/_max_mm/_nFrames`, `ClusterRMS_Scapula_PRE_mm`,
@@ -702,11 +702,11 @@ rouge/POST en bleu, ligne au seuil.
 
 ## Autre reporting : validité des courbes HT/HG/GH/ST/TX
 
-`Multi/Valeurs/ComputeCurveQualityFromDatabase.m` détecte les courbes angulaires
+`Multi/Valeurs/Modules.QualiteCourbes` détecte les courbes angulaires
 cycle-normalisées anormales pour HT, HG, GH, ST et TX (ANALYTIC1/2, PRE/POST),
 avec les MÊMES courbes que les sorties clinical/functional (`abs()` par cycle
 puis moyenne des cycles) et les mêmes joints/DOF. Callable à tout moment :
-`ComputeCurveQualityFromDatabase(DatabaseFile, CurveQualityOutputFile, ResultsFolder, Opts)`.
+`Modules.QualiteCourbes(DatabaseFile, CurveQualityOutputFile, ResultsFolder, Opts)`.
 
 **Référence.** Par groupe (tâche + métrique, PRE/POST/côtés confondus), la
 courbe moyenne, recalculée sans les courbes flaguées (2 passes).
@@ -741,7 +741,7 @@ mouvement de sens opposé.
 
 ## Autre reporting : éligibilité de l'épaule controlatérale
 
-`Multi/Valeurs/ComputeContralateralEligibilityFromDatabase.m` recharge
+`Multi/Valeurs/Modules.Eligibilite` recharge
 `PatientDatabase.mat` et évalue, pour l'épaule **controlatérale** (opposée
 au côté analysé/opéré, `Database(i).Side`) de chaque patient, 3 critères
 d'éligibilité comme épaule de référence asymptomatique :
@@ -758,7 +758,7 @@ d'éligibilité comme épaule de référence asymptomatique :
 
 Callable à tout moment, même patron que
 `ComputeClinicalContributionsFromDatabase` :
-`ComputeContralateralEligibilityFromDatabase(DatabaseFile, ContralateralEligibilityFile, ResultsFolder)`.
+`Modules.Eligibilite(DatabaseFile, ContralateralEligibilityFile, ResultsFolder)`.
 Un critère vide (`''`) signale une donnée manquante (distinct de "Non") ;
 `Eligible_Overall` reste vide tant qu'un critère est vide, sinon `Oui`
 seulement si les 3 critères sont `Oui`. `Antecedents_Details` liste le(s)
