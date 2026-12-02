@@ -401,8 +401,9 @@ SHRCurvesOutputFile = fullfile(ResultsFolder, 'SHR_Curves.xlsx');
 % SHRDataFolder : données du projet TPC2_SHR_calculation_rTSA (abstract ISB).
 % SHR_Curves.xlsx y est écrit par le registre (projet TPC2_SHR, fichier de
 % sortie de la carte « Fichiers de sortie » : courbes HT, GH, ST du cycle
-% retenu, une feuille par courbe, sans relire les .mat) ; TestSHRFormulas y lit les
-% courbes et y écrit SHR_Formulas.xlsx. Chemins relatifs au profil Windows
+% retenu, une feuille par courbe, sans relire les .mat) ; SHRReportingPost y lit les
+% courbes et n'y écrit rien (sorties dans SHRTableFolder et SHRFigureFolder).
+% Chemins relatifs au profil Windows
 % pour fonctionner sur les deux machines
 SHRDataFolder   = fullfile(getenv('USERPROFILE'), 'OneDrive - Université de Genève', 'PhD Hugo', ...
     '05_Ressources', '01_Data', '01_Etudes', 'TPC2_SHR_calculation_rTSA');

@@ -35,10 +35,15 @@ addpath(fullfile(multi, 'Outils'));
 addpath(fullfile(multi, 'Analyses', 'F5_SHR', 'TPC2_SHR'));
 run(fullfile(multi, 'userCommands_Multi.m')); % SHRDataFolder, SHRFigureFolder
 
-%% Formules de SHR
-% Familles A GH:ST, B TH:ST, C TH:GH au pic ; scaption seule par défaut,
-% SHR_Formulas.xlsx écrit dans SHRDataFolder, figures dans SHRFigureFolder
-SHRFormulas = TestSHRFormulas(SHRDataFolder, struct('FigureFolder', SHRFigureFolder));
+%% Abstract : POST, trois familles x trois formats de reporting
+% Familles A GH:ST, B TH:ST, C TH:GH at peak ; overall mean ratio, discrete
+% ratio (tranches de 30 deg), continuous contribution (courbe cumulée) ;
+% scaption, POST ; courbes lues dans SHRDataFolder (rien n'y est écrit),
+% SHR_Reporting_POST.xlsx dans SHRTableFolder, figures dans SHRFigureFolder
+% (décembre 2026 ; la comparaison PRE / POST préliminaire, TestSHRFormulas,
+% a été supprimée le 02.12.2026)
+SHRReporting = SHRReportingPost(SHRDataFolder, struct('FigureFolder', SHRFigureFolder, ...
+    'OutputFolder', SHRTableFolder));
 
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()

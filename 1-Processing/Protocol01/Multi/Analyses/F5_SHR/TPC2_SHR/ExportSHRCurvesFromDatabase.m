@@ -28,8 +28,7 @@
 %                orientée dans le sens du mouvement (positive, jamais
 %                repliée) ; feuilles *_Glenohumerale_signe et *_ST_signe =
 %                courbe anatomique signée (convention du côté droit, ST
-%                rotation latérale négative), que TestSHRFormulas oriente
-%                lui-même.
+%                rotation latérale négative).
 %
 %                Patients et côtés : ceux de PostureDataFile (feuille
 %                Cinematique pour l'ordre des lignes, Cote_retenu pour le
