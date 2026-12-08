@@ -384,15 +384,21 @@ switch c
         end
         set(ax, 'XTick', 1:nB, 'XTickLabel', ser(1).dLbl); xlim(ax, [0.5 nB + 0.5]);
         if ~one && any(strcmp({ser.key}, 'C')), xlabel(ax, 'Tranche de HT (C : HT / GH à la borne haute)'); end
-    case 3   % continuous
+    case 3   % continuous ; bornes des tranches en traits fins, point = valeur
+             % comparée à la tranche qui finit à cet angle (60, 90, 120, 150)
+        be = Opts.Brackets;
+        xline(ax, be, '-', 'Color', [0.85 0.85 0.85], 'LineWidth', 0.5, 'HandleVisibility', 'off');
         for i = 1:nSer
             m = ser(i).cm; if isempty(m), continue; end
             B = ser(i).cmB;
             fill(ax, [m.HT_deg; flipud(m.HT_deg)], [B(:, 2); flipud(B(:, 3))], ser(i).col, ...
                 'FaceAlpha', 0.18, 'EdgeColor', 'none', 'HandleVisibility', 'off');
             plot(ax, m.HT_deg, B(:, 1), '-', 'Color', ser(i).col, 'LineWidth', 2, 'HandleVisibility', 'off');
+            k = ismember(m.HT_deg, be(2:end));
+            plot(ax, m.HT_deg(k), B(k, 1), 'o', 'Color', 'w', 'MarkerFaceColor', ser(i).col, 'MarkerSize', 6, ...
+                'HandleVisibility', 'off');
         end
-        xlim(ax, [Opts.ContGrid(1) - 5, Opts.ContGrid(end) + 5]); set(ax, 'XTick', 30:30:180);
+        xlim(ax, [Opts.ContGrid(1) - 5, Opts.ContGrid(end) + 5]); set(ax, 'XTick', be);
 end
 ylim(ax, lim);
 set(ax, 'TickDir', 'out', 'XColor', ink, 'YColor', ink, 'FontSize', 9, 'Box', 'off', 'YGrid', 'on', ...
@@ -451,21 +457,40 @@ end
 % (A GH:ST, B TH:ST, C TH:GH), ligne 2 = contributions (D, ST et GH en %) ;
 % colonnes = formats (overall, discrete, continuous) ; médiane et Q1–Q3
 % (Opts.Center 'median', défaut ; 'mean' : moyenne et IC 95 %) seulement
-% (points individuels illisibles à cette taille) ; discrete placé
-% au centre de chaque tranche de HT (C : à la borne haute) ; familles
+% (points individuels illisibles à cette taille) ; discrete et continuous
+% sur le même axe HT, graduations et traits fins aux bornes des tranches ;
+% discrete = trait horizontal sur toute la tranche, Q1–Q3 au centre (C :
+% point à la borne haute) ; continuous = courbe cumulée depuis le repos,
+% point aux bornes hautes (valeur comparée à la tranche) ; significativité
+% dans les marqueurs (sigMarker, règle non paramétrique de sigPairs) : point
+% plein = la tranche ou le point continu diffère de l'overall, creux = non ;
+% contour foncé = point continu différent de la tranche qui finit à cet
+% angle (chaque paire du post-hoc montrée une fois ; overall en carrés,
+% sans résultat de test) ; schéma des intervalles d'analyse en haut de chaque colonne
+% (intervalSchematic) ; TH:GH discrete sur la borne haute ; familles
 % nommées en couleur sous la colonne overall (légende commune) ;
 % pointillés = rythme 2:1 d'Inman dans la famille
 function plotAbstract(R, Opts, outBase)
-rows = {{'A', 'B', 'C'}, {'D_ST', 'D_GH'}};
+rows = {{'A', 'B', 'C'}, {'D_GH', 'D_ST'}};   % GH en premier (comme GH:ST en haut)
 yl   = {'Ratio', 'Contribution (%)'};
-lbl  = struct('A', 'GH:ST', 'B', 'TH:ST', 'C', 'TH:GH', 'D_ST', 'ST', 'D_GH', 'GH');
+% indices = famille de la scoping review : C rapport d'angles absolus à la fin
+% de l'intervalle (« TH:GH at peak »), D contribution sans ratio
+lbl  = struct('A', 'GH:ST', 'B', 'TH:ST', 'C', 'TH:GH_{peak}', 'D_ST', 'ST_{contrib}', ...
+    'D_GH', 'GH_{contrib}');
 ink  = [0.2 0.2 0.2]; fnt = 'Times New Roman'; fs = 7;
-be = Opts.Brackets; nB = numel(be) - 1;
-fig = figure('Color', 'w', 'Units', 'centimeters', 'Position', [2 2 8.6 8.2], 'Name', 'SHR POST - abstract');
+be = Opts.Brackets;
+xHT = [be(1) - 5, Opts.ContGrid(end) + 5];   % même axe HT pour discrete et continuous
+fig = figure('Color', 'w', 'Units', 'centimeters', 'Position', [2 2 8.6 9.4], 'Name', 'SHR POST - abstract');
 if exist('theme', 'file'), theme(fig, 'light'); end
 set(fig, 'DefaultAxesFontName', fnt, 'DefaultTextFontName', fnt, 'DefaultAxesFontSize', fs, 'DefaultTextFontSize', fs);
+% données dans la partie basse ; en haut (hs, hauteur relative à la figure),
+% titres des colonnes et schéma des intervalles d'analyse, placés après coup
+% juste au-dessus de chaque colonne
+hs = 0.15;
 tl = tiledlayout(fig, 2, 3, 'TileSpacing', 'compact', 'Padding', 'tight');
+tl.OuterPosition = [0 0 1 1 - hs];
 tt = {{'Overall', 'mean ratio'}, {'Discrete', 'ratio'}, {'Continuous', 'contribution'}};
+axTop = gobjects(1, 3); axBot = gobjects(1, 3);
 for r = 1:2
     keys = rows{r}; n = numel(keys);
     ser = cellfun(@(f) series(R, Opts, f), keys, 'UniformOutput', false); ser = [ser{:}];
@@ -483,55 +508,238 @@ for r = 1:2
     lim = [min(v), max(v)]; lim = lim + [-1 1] * 0.06 * diff(lim);
     aBand = 0.2; if strcmp(Opts.Center, 'median'), aBand = 0.12; end   % Q1–Q3 larges : bandes plus claires
     for c = 1:3
-        ax = nexttile(tl); hold(ax, 'on');
+        ax = nexttile(tl); hold(ax, 'on'); if r == 1, axTop(c) = ax; else, axBot(c) = ax; end
         for i = 1:n, yline(ax, ser(i).ref, ':', 'Color', ser(i).col, 'LineWidth', 0.6); end
         switch c
             case 1
+                % carrés : l'overall ne porte pas de résultat de test (ses
+                % paires sont sur les ronds discrete et continuous)
                 for i = 1:n
                     b = ovB{i};
-                    errorbar(ax, i, b(1), b(1) - b(2), b(3) - b(1), 'o', 'Color', ser(i).col, ...
-                        'MarkerFaceColor', ser(i).col, 'MarkerSize', 3.5, 'LineWidth', 0.9, 'CapSize', 3);
+                    errorbar(ax, i, b(1), b(1) - b(2), b(3) - b(1), 's', 'Color', ser(i).col, ...
+                        'MarkerFaceColor', ser(i).col, 'MarkerSize', 4.5, 'LineWidth', 0.9, 'CapSize', 3);
                 end
                 % noms des familles en couleur : légende commune aux trois colonnes
                 tick = arrayfun(@(i) sprintf('\\color[rgb]{%.3f,%.3f,%.3f}%s', ser(i).col, lbl.(keys{i})), 1:n, ...
                     'UniformOutput', false);
                 set(ax, 'XTick', 1:n, 'XTickLabel', tick, 'TickLabelInterpreter', 'tex', 'XTickLabelRotation', 0);
-                xlim(ax, [0.5, n + 0.5]);
-                % trois noms à peine moins larges que l'axe : 1 pt de moins
-                if n == 3, ax.XAxis.FontSize = fs - 1; end
+                % noms à 1 pt de moins ; noms longs (indices peak,
+                % contribution) : familles écartées vers les bords
+                xlim(ax, [0.5, n + 0.5] + [1, -1] * (0.3 * (n == 3) + 0.25 * (n == 2))); ax.XAxis.FontSize = fs - 1;
                 if r == 2, xlabel(ax, 'Rest to individual max'); end
             case 2
+                % une valeur par tranche : trait horizontal sur toute la
+                % tranche + Q1–Q3 et point au centre (C : point à la borne
+                % haute) ; point plein si la tranche diffère de l'overall
+                xline(ax, be, '-', 'Color', [0.85 0.85 0.85], 'LineWidth', 0.4);
                 for i = 1:n
                     D = dS{i}; if isempty(D), continue; end
-                    b = dB{i};
-                    if strcmp(keys{i}, 'C'), x = D.HT_deg; else, x = D.HT_deg - (be(2) - be(1)) / 2; end
-                    x = x + (i - (n + 1) / 2) * 3;   % léger décalage entre familles
-                    errorbar(ax, x, b(:, 1), b(:, 1) - b(:, 2), b(:, 3) - b(:, 1), '-o', 'Color', ser(i).col, ...
-                        'MarkerFaceColor', ser(i).col, 'MarkerSize', 3, 'LineWidth', 0.9, 'CapSize', 2);
+                    b = dB{i}; col = ser(i).col;
+                    dx = (i - (n + 1) / 2) * 3;   % léger décalage des barres entre familles
+                    if strcmp(keys{i}, 'C')
+                        % valeur à l'angle : point exactement sur la borne haute
+                        errorbar(ax, D.HT_deg, b(:, 1), b(:, 1) - b(:, 2), b(:, 3) - b(:, 1), ...
+                            'LineStyle', 'none', 'Color', col, 'LineWidth', 0.9, 'CapSize', 2);
+                        for j = 1:height(D)
+                            s = sigPairs(R, keys{i}, D.HT_deg(j));
+                            sigMarker(ax, D.HT_deg(j), b(j, 1), col, s.disOv, false);
+                        end
+                    else
+                        hi = D.HT_deg; lo = hi - (be(2) - be(1));
+                        for j = 1:height(D)
+                            plot(ax, [lo(j) + 1, hi(j) - 1], b([j j], 1), '-', 'Color', col, 'LineWidth', 1.4);
+                        end
+                        errorbar(ax, (lo + hi) / 2 + dx, b(:, 1), b(:, 1) - b(:, 2), b(:, 3) - b(:, 1), ...
+                            'LineStyle', 'none', 'Color', col, 'LineWidth', 0.9, 'CapSize', 2);
+                        for j = 1:height(D)
+                            s = sigPairs(R, keys{i}, hi(j));
+                            sigMarker(ax, (lo(j) + hi(j)) / 2 + dx, b(j, 1), col, s.disOv, false);
+                        end
+                    end
                 end
-                xlim(ax, [be(1), be(end)] + [-5 5]); set(ax, 'XTick', [30 90 150], 'XTickLabelRotation', 0);
-                if r == 2, xlabel(ax, 'HT (°), 30° brackets'); end
+                xlim(ax, xHT); set(ax, 'XTick', be, 'XTickLabelRotation', 0); ax.XAxis.FontSize = fs - 1;
+                if r == 2, xlabel(ax, '30° brackets'); end
             case 3
+                xline(ax, be, '-', 'Color', [0.85 0.85 0.85], 'LineWidth', 0.4);
                 for i = 1:n
                     m = ser(i).cm; if isempty(m), continue; end
                     B = ser(i).cmB;
                     fill(ax, [m.HT_deg; flipud(m.HT_deg)], [B(:, 2); flipud(B(:, 3))], ser(i).col, ...
                         'FaceAlpha', aBand, 'EdgeColor', 'none');
                     plot(ax, m.HT_deg, B(:, 1), '-', 'Color', ser(i).col, 'LineWidth', 1.1);
+                    % valeur comparée à la tranche qui finit à cet angle :
+                    % plein si elle diffère de l'overall, contour noir si
+                    % elle diffère de la tranche
+                    k = ismember(m.HT_deg, be(2:end));
+                    for j = find(k)'
+                        s = sigPairs(R, keys{i}, m.HT_deg(j));
+                        sigMarker(ax, m.HT_deg(j), B(j, 1), ser(i).col, s.conOv, s.diCo);
+                    end
                 end
-                xlim(ax, [Opts.ContGrid(1) - 5, Opts.ContGrid(end) + 5]); set(ax, 'XTick', [30 90 150], 'XTickLabelRotation', 0);
-                if r == 2, xlabel(ax, 'HT (°), from rest'); end
+                xlim(ax, xHT); set(ax, 'XTick', be, 'XTickLabelRotation', 0); ax.XAxis.FontSize = fs - 1;
+                if r == 2, xlabel(ax, 'Continuous'); end
         end
         ylim(ax, lim);
         set(ax, 'TickDir', 'out', 'TickLength', [0.02 0.02], 'XColor', ink, 'YColor', ink, 'Box', 'off', ...
             'YGrid', 'on', 'GridColor', [0.9 0.9 0.9], 'GridAlpha', 1, 'LineWidth', 0.5);
         if c == 1, ylabel(ax, yl{r}); end
-        if r == 1, title(ax, tt{c}, 'FontSize', fs + 1, 'FontWeight', 'bold', 'Color', ink); end
+        % titres des axes à la taille des graduations (xlabel/ylabel les
+        % agrandissent par défaut)
+        ax.XLabel.FontSize = fs - 1; ax.YLabel.FontSize = fs - 1;
     end
 end
+% titre commun des abscisses sous les trois colonnes (intervalle de chacune
+% sous son axe)
+xlabel(tl, 'Thoracohumeral elevation', 'FontName', fnt, 'FontSize', fs - 1, 'FontWeight', 'bold', 'Color', ink);
+% hauteur du layout ajustée pour que le haut des données soit à 1 - hs (la
+% ligne 1 garde une marge en haut, place de l'xlabel de la ligne 2)
+for it = 1:3
+    drawnow; q = figPos(tl, axTop(1));
+    tl.OuterPosition(4) = min(1, tl.OuterPosition(4) + (1 - hs) - (q(2) + q(4)));
+end
+% axes figés hors du layout une fois celui-ci calculé (le layout donne à
+% toutes les tuiles la marge basse de la ligne 2, intitulés compris, et
+% s'étire si une ligne sort) : ligne 1 rapprochée de la ligne 2, la place
+% gagnée va au schéma des intervalles et aux titres, en haut
+drawnow; axAll = [axTop, axBot];
+q = arrayfun(@(a) figPos(tl, a), axAll, 'UniformOutput', false);
+xt = tl.XLabel.String;
+for k = 1:numel(axAll)
+    set(axAll(k), 'Parent', fig, 'Units', 'normalized', 'PositionConstraint', 'innerposition', ...
+        'Position', q{k});
+end
+delete(tl); drawnow;
+gap = max(arrayfun(@(a) a.TightInset(2), axTop)) + 0.015;   % graduations + noms
+d = axTop(1).Position(2) - (axBot(1).Position(2) + axBot(1).Position(4) + gap);
+if d > 0, for c = 1:3, axTop(c).Position(2) = axTop(c).Position(2) - d; end, end
+% intitulés des colonnes alignés sur le plus bas (overall : indices sous les
+% noms des familles), décalage en points sous l'axe
+set([axBot.XLabel], 'Units', 'points');
+yx = min(arrayfun(@(a) a.XLabel.Position(2), axBot));
+for c = 1:3, axBot(c).XLabel.Position(2) = yx; end
+% titre commun des abscisses sous les trois intitulés, centré sur les colonnes
+% (tout remonte si la place manque en bas, pris sur le schéma du haut)
+drawnow; set([axBot.XLabel], 'Units', 'normalized');
+labBot = @() min(arrayfun(@(a) a.Position(2) + a.XLabel.Extent(2) * a.Position(4), axBot));
+up = max(0, 0.004 + 0.014 + 0.03 - labBot());   % 0.004 : marge basse
+if up > 0, for k = 1:numel(axAll), axAll(k).Position(2) = axAll(k).Position(2) + up; end, drawnow; end
+x0 = axBot(1).Position(1); x1 = axBot(3).Position(1) + axBot(3).Position(3);
+annotation(fig, 'textbox', [x0, max(0, labBot() - 0.014 - 0.03), x1 - x0, 0.03], 'String', xt, 'EdgeColor', 'none', ...
+    'Margin', 0, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', 'FontName', fnt, ...
+    'FontSize', fs - 1, 'FontWeight', 'bold', 'Color', ink);
+drawnow;
+intervalSchematic(fig, axTop, R, Opts, tt, ink, fs, xHT);
 exportgraphics(fig, [outBase, '.png'], 'Resolution', 600);
 exportgraphics(fig, [outBase, '.pdf'], 'ContentType', 'vector');
 fprintf('Figure exportée : %s (.png, .pdf)\n', outBase);
+end
+
+% Schéma des intervalles d'analyse au-dessus de chaque colonne de la figure
+% de l'abstract (porte les titres des colonnes) : overall = un segment
+% repos -> pic individuel (médianes de la cohorte) ; discrete = tranches
+% adjacentes de 30° ; continuous = segments emboîtés du repos à chaque
+% borne haute, point = valeur comparée à la tranche. Axe HT identique aux
+% colonnes discrete et continuous (xHT) ; le repos (~20°) étant sous xHT(1),
+% les segments continus partent du bord gauche, marqué « rest ». n de chaque
+% intervalle = épaules qui le couvrent (n de la contribution ST, toujours
+% définie ; les ratios peuvent en perdre une ou deux, dénominateur < MinDelta)
+function intervalSchematic(fig, axTop, R, Opts, tt, ink, fs, xHT)
+be = Opts.Brackets; ok = cellfun(@isempty, R.Sessions.Exclu);
+h0 = median(R.Sessions.HT_rest(ok), 'omitnan'); hp = median(R.Sessions.HT_peak(ok), 'omitnan');
+gr = [0.35 0.35 0.35]; nB = numel(be) - 1;
+S = R.Summary(strcmp(R.Summary.Family, 'D_ST'), :);
+nOv = S.n(strcmp(S.Format, 'Overall mean ratio'));
+nOf = @(fmt) arrayfun(@(a) S.n(strcmp(S.Format, fmt) & S.HT_deg == a), be(2:end));
+nDi = nOf('Discrete ratio'); nCo = nOf('Continuous contribution');
+nTxt = {'FontSize', fs - 1, 'Color', ink, 'FontAngle', 'italic'};
+for c = 1:3
+    % même largeur et même abscisse que la colonne de données (hors layout,
+    % position dans la figure), de juste au-dessus jusque sous les titres
+    p = axTop(c).Position; y0 = p(2) + p(4) + 0.015;
+    ax = axes(fig, 'Units', 'normalized', 'Position', [p(1), y0, p(3), max(0.055, 1 - 0.09 - y0)]); hold(ax, 'on');
+    switch c
+        case 1
+            seg(ax, h0, hp, 0.5, gr, false);
+            text(ax, h0 - 4, 0.5, 'rest', 'HorizontalAlignment', 'right', 'FontSize', fs - 1, 'Color', ink);
+            text(ax, hp + 4, 0.5, 'max', 'HorizontalAlignment', 'left', 'FontSize', fs - 1, 'Color', ink);
+            text(ax, (h0 + hp) / 2, 0.62, sprintf('n = %d', nOv), 'HorizontalAlignment', 'center', ...
+                'VerticalAlignment', 'bottom', nTxt{:});
+            xlim(ax, [h0 - 40, hp + 40]);
+        case 2
+            % tranches adjacentes : un trait, une borne à chaque limite ; n
+            % au-dessus de chaque tranche
+            xline(ax, be, '-', 'Color', [0.85 0.85 0.85], 'LineWidth', 0.4);
+            plot(ax, be([1 end]), [0.5 0.5], '-', 'Color', gr, 'LineWidth', 0.8);
+            plot(ax, be, 0.5 * ones(size(be)), '|', 'Color', gr, 'MarkerSize', 4, 'LineWidth', 0.8);
+            for b = 1:nB
+                text(ax, (be(b) + be(b + 1)) / 2, 0.62, sprintf('%d', nDi(b)), 'HorizontalAlignment', 'center', ...
+                    'VerticalAlignment', 'bottom', 'BackgroundColor', 'w', 'Margin', 0.5, nTxt{:});
+            end
+            text(ax, be(1) - 3, 0.62, 'n', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', nTxt{:});
+            xlim(ax, xHT);
+        case 3
+            % segments emboîtés ; n à droite du point de chaque segment
+            xline(ax, be, '-', 'Color', [0.85 0.85 0.85], 'LineWidth', 0.4);
+            y = linspace(0.9, 0.1, nB);
+            for b = 1:nB
+                seg(ax, xHT(1), be(b + 1), y(b), gr, true);
+                text(ax, be(b + 1) + 7, y(b), sprintf('%d', nCo(b)), 'HorizontalAlignment', 'left', ...
+                    'VerticalAlignment', 'middle', 'BackgroundColor', 'w', 'Margin', 0.5, nTxt{:});
+            end
+            text(ax, xHT(1) - 3, mean(y), 'rest', 'HorizontalAlignment', 'right', 'FontSize', fs - 1, 'Color', ink);
+            xlim(ax, xHT);
+    end
+    % sans graduations (pas de place réservée pour elles), axes invisibles
+    ylim(ax, [0 1]); set(ax, 'XTick', [], 'YTick', []); ax.Visible = 'off';
+    title(ax, tt{c}, 'FontSize', fs + 1, 'FontWeight', 'bold', 'Color', ink); ax.Title.Visible = 'on';
+end
+end
+
+% Position (normalisée, figure) d'un axe de tiledlayout : sa Position est
+% relative à l'OuterPosition du layout
+function q = figPos(tl, ax)
+O = tl.OuterPosition; p = ax.Position;
+q = [O(1) + p(1) * O(3), O(2) + p(2) * O(4), p(3) * O(3), p(4) * O(4)];
+end
+
+% Segment d'analyse : trait, borne de début (|), fin en borne (|) ou en
+% point (valeur lue à cet angle)
+function seg(ax, x0, x1, y, col, endDot)
+plot(ax, [x0 x1], [y y], '-', 'Color', col, 'LineWidth', 0.8);
+plot(ax, x0, y, '|', 'Color', col, 'MarkerSize', 3, 'LineWidth', 0.8);
+if endDot
+    plot(ax, x1, y, 'o', 'Color', 'w', 'MarkerFaceColor', col, 'MarkerSize', 2.5, 'LineWidth', 0.3);
+else
+    plot(ax, x1, y, '|', 'Color', col, 'MarkerSize', 3, 'LineWidth', 0.8);
+end
+end
+
+% Paires de formats différentes d'une famille à un angle (fin de tranche),
+% règle non paramétrique de l'abstract : Friedman significatif (Holm sur
+% les 20 tests omnibus) puis Wilcoxon p < 0.05 (Holm sur les 3 paires de
+% l'angle). C : un seul test (Wilcoxon overall – valeur à l'angle, dans la
+% famille de Holm des 20), discrete = continuous. s.disOv : tranche ≠
+% overall ; s.conOv : continuous ≠ overall ; s.diCo : tranche ≠ continuous
+function s = sigPairs(R, f, a)
+s = struct('disOv', false, 'conOv', false, 'diCo', false);
+k = strcmp(R.Anova.Family, f) & R.Anova.HT_deg == a;
+if ~any(k) || R.Anova.NP_p_Holm(k) >= 0.05, return; end
+if strcmp(f, 'C'), s.disOv = true; s.conOv = true; return; end
+P = R.PostHoc(strcmp(R.PostHoc.Family, f) & R.PostHoc.HT_deg == a, :);
+sig = @(c) P.p_Wilcoxon_Holm(strcmp(P.Comparison, c)) < 0.05;
+s.disOv = sig('overall – discrete');
+s.conOv = sig('overall – continuous');
+s.diCo  = sig('discrete – continuous');
+end
+
+% Marqueur de significativité (figure de l'abstract) : plein = diffère de
+% l'overall, creux (blanc) = non ; contour foncé (teinte sombre de la
+% famille, moins dur que le noir) = point continu différent de la tranche
+% qui finit à cet angle
+function sigMarker(ax, x, y, col, filled, ring)
+fc = col; if ~filled, fc = 'w'; end
+ec = col; lw = 0.6; if ring, ec = 0.45 * col; lw = 0.8; end
+plot(ax, x, y, 'o', 'MarkerFaceColor', fc, 'MarkerEdgeColor', ec, 'MarkerSize', 3.5, 'LineWidth', lw);
 end
 
 % Points individuels (bornés à lim, triangle au bord sinon), centre et
@@ -570,7 +778,9 @@ end
 %     discrete–continuous), différence moyenne [IC 95 %], Holm sur les 3
 %     comparaisons de l'angle ; contrôle : Wilcoxon apparié, Holm idem ;
 %     calculés pour toutes les cellules, à lire si l'omnibus est
-%     significatif (colonne Omnibus_signif).
+%     significatif (colonnes Omnibus_signif : ANOVA, Omnibus_signif_NP :
+%     Friedman, règle non paramétrique retenue pour l'abstract et les
+%     symboles de significativité de la figure de l'abstract, sigPairs).
 %   C : discrete = continuous par construction (HT / GH à l'angle) : deux
 %     conditions, t-test apparié (overall – valeur à l'angle) à la place de
 %     l'ANOVA (équivalent) et Wilcoxon, dans la même famille de Holm.
@@ -635,10 +845,11 @@ Anova = cell2table(an, 'VariableNames', {'Family', 'HT_deg', 'n', 'Test', 'Stati
 Anova.p_Holm = holm(Anova.p); Anova.NP_p_Holm = holm(Anova.NP_p);
 PostHoc = cell2table(ph, 'VariableNames', {'Family', 'HT_deg', 'Comparison', 'n', 'Mean_diff', 'CI95_low', ...
     'CI95_high', 't', 'df', 'p', 'p_Holm', 'p_Wilcoxon', 'p_Wilcoxon_Holm', 'Omnibus_signif', 'Unused'});
-PostHoc.Unused = [];
+PostHoc.Unused = []; PostHoc.Omnibus_signif_NP = false(height(PostHoc), 1);
 for i = 1:height(PostHoc)
     k = strcmp(Anova.Family, PostHoc.Family{i}) & Anova.HT_deg == PostHoc.HT_deg(i);
     PostHoc.Omnibus_signif(i) = Anova.p_Holm(k) < 0.05;
+    PostHoc.Omnibus_signif_NP(i) = Anova.NP_p_Holm(k) < 0.05;
 end
 Normality = cell2table(nr, 'VariableNames', {'Family', 'HT_deg', 'n', 'Variable', 'W', 'p', ...
     'Skewness', 'Excess_kurtosis'});
