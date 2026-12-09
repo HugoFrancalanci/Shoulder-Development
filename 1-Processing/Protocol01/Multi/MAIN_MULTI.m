@@ -526,7 +526,7 @@ RawCurves = Modules.Brut.cohorte(P.Brut);
 %% 2.5 SHR 
 % Robert-Lachaine et al. 2015 (Core/SHR/ComputeSHR.m, étape 1) : SHR moyen
 % entre 30 et 90 deg de HT, montée et descente, cycle retenu, flexion et
-% scaption ; les autres formules (familles A, B, C) sont des analyses du
+% abduction ; les autres formules (familles A, B, C) sont des analyses du
 % projet TPC2 : Analyses/F5_SHR/TPC2_SHR (SHRReportingPost)
 SHRRes = Modules.SHR.cohorte(P.SHR);
 

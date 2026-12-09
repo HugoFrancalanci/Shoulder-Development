@@ -4,7 +4,7 @@
 % Date       :   October 2026 (repris de CorrelatePostureROM)
 % -------------------------------------------------------------------------
 % Description:   Contribution du thorax à l'élévation du bras (hypothèse H1
-%                de l'article), flexion (ANALYTIC1) et scaption (ANALYTIC2),
+%                de l'article), flexion (ANALYTIC1) et abduction (ANALYTIC2),
 %                PRE et POST. Thorax par rapport à la gravité.
 %
 %                1) Mouvement du thorax pendant le geste (feuille

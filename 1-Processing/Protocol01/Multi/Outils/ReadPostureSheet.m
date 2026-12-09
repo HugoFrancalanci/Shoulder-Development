@@ -19,7 +19,10 @@
 %                    que les analyses restent inchangées.
 %                Correspondance (fichier du registre -> ancien format) :
 %                  Posture      Inclination_deg / SIR_deg / Moroder ANALYTIC2
-%                               PRE, Inclination_deg CALIBRATION3 PRE
+%                               PRE, Inclination_deg CALIBRATION3 PRE,
+%                               Protraction_deg / MedialRotation_deg /
+%                               AnteriorTilt_deg ANALYTIC2 PRE (orientation
+%                               scapulothoracique au repos)
 %                  Cinematique  <ART>_deg (HG : Fonctionnel ; HT, GH, ST, TX,
 %                               TXlat : Clinique) -> <tâche>_ROM_<joint>_<Pre|Post>
 %                  Cinematique_pics  <ART>_max_deg -> <tâche>_MAX_<joint>_...
@@ -88,6 +91,12 @@ switch sheet
         T = ajoute(T, A, lig, 'Rotation_scapulaire_interne_Pre', {'SIR_deg_ANALYTIC2_PRE'});
         T = ajoute(T, A, lig, 'Moroder_type_pre', {'Moroder_ANALYTIC2_PRE'});
         T = ajoute(T, A, lig, 'Inclinaison_thoracique_Pre_Calibration3', {'Inclination_deg_CALIBRATION3_PRE'});
+        % Orientation scapulothoracique au repos (début de l'essai assis
+        % ANALYTIC2, comme la SIR ; positif = protraction, rotation médiale,
+        % bascule antérieure), dans le registre depuis décembre 2026
+        T = ajoute(T, A, lig, 'Protraction_scapulaire_Pre', {'Protraction_deg_ANALYTIC2_PRE'});
+        T = ajoute(T, A, lig, 'Rotation_mediale_scapulaire_Pre', {'MedialRotation_deg_ANALYTIC2_PRE'});
+        T = ajoute(T, A, lig, 'Bascule_anterieure_scapulaire_Pre', {'AnteriorTilt_deg_ANALYTIC2_PRE'});
     case 'Posture_Asym'
         cote = A.cote(lig);
         T.Cote = cellfun(@(c) ternaire(strcmp(c, 'G'), 'R', 'L'), cote, 'UniformOutput', false);
@@ -96,6 +105,9 @@ switch sheet
         T = ajouteAsym(T, A, lig, sess, 'Rotation_scapulaire_interne_Asym', 'SIR_deg_ASYM_ANALYTIC2');
         T = ajouteAsym(T, A, lig, sess, 'Moroder_type_asym', 'Moroder_ASYM_ANALYTIC2');
         T = ajouteAsym(T, A, lig, sess, 'Inclinaison_thoracique_Asym_Calibration3', 'Inclination_deg_ASYM_CALIBRATION3');
+        T = ajouteAsym(T, A, lig, sess, 'Protraction_scapulaire_Asym', 'Protraction_deg_ASYM_ANALYTIC2');
+        T = ajouteAsym(T, A, lig, sess, 'Rotation_mediale_scapulaire_Asym', 'MedialRotation_deg_ASYM_ANALYTIC2');
+        T = ajouteAsym(T, A, lig, sess, 'Bascule_anterieure_scapulaire_Asym', 'AnteriorTilt_deg_ASYM_ANALYTIC2');
     case {'Cinematique', 'Cinematique_pics'}
         J = ternaire(strcmp(sheet, 'Cinematique'), ROM, PIC); m = ternaire(strcmp(sheet, 'Cinematique'), {'ROM', 'deg'}, {'MAX', 'max_deg'});
         [jj, cc, tt] = ndgrid(1:size(J, 1), 1:2, 1:2);   % ordre : tâche, examen, joint

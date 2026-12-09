@@ -299,7 +299,7 @@ toutes, et par un commit (fait par l'utilisateur). Aucune relance complète sans
   exclue), âges de l'éligibilité compris ; aucun nom dans les textes des `.mat` anonymes (recherche témoin sur l'original :
   noms trouvés).
 - Sens de GH et ST de `TestSHRFormulas` (sens majoritaire repos vers pic, par tâche et par côté) recalculé sur les 207
-  épaules : identique à `Orientation.Sens` (GH +1 en flexion, −1 en scaption ; ST −1).
+  épaules : identique à `Orientation.Sens` (GH +1 en flexion, −1 en abduction ; ST −1).
 - Archives du registre : `cycles.mat` et `etat.json` des épaules retenues dans l'archive, `.mat` complets déposés sur le
   SSD une fois par contenu, copie de l'archive sur le SSD (config.json `ssd`) ; rien n'est copié sans date `anonyme`.
 - Second run (commit 6da4acb, registre allumé, `RECALCUL_TOUT=1`, 41 min) : 207 épaules, `.mat` anonymes, recette

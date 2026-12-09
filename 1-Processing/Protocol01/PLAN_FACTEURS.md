@@ -196,7 +196,7 @@ Chaque phase se termine par une vérification sans écart avant la suivante.
   90 deg) dans le `.mat` complet de l'épaule (`cycles.mat` ne le garde pas ;
   0,8 s par épaule), sur le cycle retenu des autres familles
   (`BestCycle.select`) : `SHR_montee_30_90`, `SHR_descente_30_90`, `Cycle`,
-  flexion et scaption, PRE et POST. Les outils de calcul des familles A, B, C
+  flexion et abduction, PRE et POST. Les outils de calcul des familles A, B, C
   sont sortis de `TestSHRFormulas` dans `Analyses\F5_SHR\TPC2_SHR\SHRFormulas.m`
   (même dossier, sorties de `TestSHRFormulas` identiques, 728 sessions,
   `isequaln`). Run COHORTE : 0 épaule à retraiter en étape 1, les 148 453

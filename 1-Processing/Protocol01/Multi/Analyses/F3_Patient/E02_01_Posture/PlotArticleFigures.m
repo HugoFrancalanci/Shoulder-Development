@@ -4,7 +4,7 @@
 % Date       :   October 2026
 % -------------------------------------------------------------------------
 % Description:   Figures de l'article posture (JSES), une figure par
-%                fichier et par tâche (flexion = ANALYTIC1, scaption =
+%                fichier et par tâche (flexion = ANALYTIC1, abduction =
 %                ANALYTIC2), textes en anglais sans tiret. Toutes les
 %                comparaisons portent sur l'AMPLITUDE (max moins min sur le
 %                cycle ; colonnes _ROM_ de la feuille 'Cinematique', le terme
@@ -19,7 +19,7 @@
 %                  Fig4 (H1) : amplitude du thorax x amplitude HG, PRE et POST
 %                        (composante principale de la tâche : flexion /
 %                        extension en flexion, inclinaison latérale en
-%                        scaption)
+%                        abduction)
 %                  Fig5 (H1) : contribution du thorax à l'amplitude HG à
 %                        épaule égale : régression HG ~ HT + thorax flexion /
 %                        extension + thorax inclinaison latérale ; figure de
@@ -28,9 +28,19 @@
 %                        dans la console
 %                  Fig6 (H2) : inclinaison thoracique debout PRE x amplitude
 %                        HG, un fichier PRE et un fichier POST
-%                  Fig7 (H2) : SIR PRE (Moroder, approximation cinématique)
-%                        x amplitude HG, même format que Fig6 (référence
-%                        scapulaire pour comparer l'inclinaison)
+%                  Fig7 (H2) : matrice posture PRE x amplitude HG (format
+%                        de la Fig. 4 de Moissenet et al., non ajusté) :
+%                        lignes = inclinaison thoracique debout et
+%                        orientation scapulothoracique au repos (protraction,
+%                        rotation médiale, bascule antérieure, début de
+%                        l'essai assis ANALYTIC2) ; colonnes = flexion et
+%                        abduction, PRE et POST ; case = pente B (°/°,
+%                        couleur) et r de Pearson ; étoiles = p ajusté de Holm
+%                        sur les 16 cases (* < 0.05, ** < 0.01) ; tableau
+%                        dans la console. Remplace les nuages SIR x HG
+%                        (09.12.2026). Sautée avec un avertissement si
+%                        Data_posture n'a pas encore les colonnes
+%                        scapulothoraciques (registre)
 %                Format : 8.5 cm de large (une colonne), Arial 8 pt, PRE
 %                rouge et POST bleu (contraste lisible par les
 %                daltoniens) ; export PDF vectoriel, SVG (Inkscape) et PNG
@@ -45,6 +55,8 @@
 %                         IC 95 %, Q1, Q3, % > 25 %
 %           Decomp        (struct array) décomposition (Fig5) : R², ΔR²,
 %                         coefficients, IC 95 %, p
+%           Matrix        (struct array) matrice (Fig7) : posture, tâche,
+%                         groupe, n, B, IC 95 %, r, p, p de Holm
 % -------------------------------------------------------------------------
 % Dependencies : PostureUtils
 % -------------------------------------------------------------------------
@@ -54,7 +66,7 @@
 % Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
 % -------------------------------------------------------------------------
 
-function [Info, Share, Decomp] = PlotArticleFigures(DataFile, OutputFolder)
+function [Info, Share, Decomp, Matrix] = PlotArticleFigures(DataFile, OutputFolder)
 
 if ~isfolder(OutputFolder), mkdir(OutputFolder); end
 U = PostureUtils;
@@ -69,7 +81,6 @@ P     = U.readSheet(DataFile, 'Posture');
 numP  = U.getCol(P, 'Numero');
 K     = U.readSheet(DataFile, 'Cinematique');      % amplitudes (max moins min)
 stand = U.getCol(P, 'Inclinaison_thoracique_Pre_Calibration3');
-sir   = U.getCol(P, 'Rotation_scapulaire_interne_Pre');   % SIR (Moroder), assis, ANALYTIC2 PRE
 
 Info = struct('File', {}, 'Figure', {}, 'Task', {}, 'Group', {}, 'n', {}, 'Mean', {}, 'r', {}, 'p', {}, 'Slope', {});
 Share = struct('Task', {}, 'Component', {}, 'Group', {}, 'n', {}, 'Median', {}, 'CI95_low', {}, 'CI95_high', {}, ...
@@ -78,12 +89,14 @@ Decomp = struct('Task', {}, 'Group', {}, 'n', {}, 'R2_shoulder', {}, 'R2_shoulde
     'b_shoulder', {}, 'b_FlexExt', {}, 'b_FlexExt_CI95_low', {}, 'b_FlexExt_CI95_high', {}, 'p_FlexExt', {}, ...
     'b_Lat', {}, 'b_Lat_CI95_low', {}, 'b_Lat_CI95_high', {}, 'p_Lat', {});
 sag = cell(1, 2); lat = sag; hg = sag; ht = sag;
+hgAll = cell(numel(D.task), 2);   % amplitude HG par tâche et groupe (Fig7)
 for td = D.task
     col = @(name, g) U.alignCol(K, sprintf('%s_ROM_%s%s', td.key, name, D.grpSuffix{g}), numP);
     for g = 1:2
         sag{g} = col('Thoracique', g);           % flexion / extension du thorax
         lat{g} = col('ThoraciqueLateral', g);    % inclinaison latérale du thorax
         hg{g}  = col('Humerogravitaire', g);
+        hgAll{strcmp({D.task.key}, td.key), g} = hg{g};
         ht{g}  = col('Humerothoracique', g);     % épaule (composante de la décomposition)
     end
     % Composante principale du thorax pour la tâche
@@ -176,7 +189,7 @@ for td = D.task
     fig = newFig(S, 8.5, 7.5);
     ax = axes('Parent', fig); hold(ax, 'on');
     txt = cell(1, 2);
-    iMain = 1 + strcmp(td.label, 'scaption');          % 1 = flexion / extension, 2 = inclinaison latérale
+    iMain = 1 + strcmp(td.label, 'abduction');          % 1 = flexion / extension, 2 = inclinaison latérale
     for g = 1:2
         X = [ht{g}(:), sag{g}(:), lat{g}(:)];
         [b, ~, pb, lo, hi, R2, n] = U.olsFit(hg{g}, X);
@@ -217,25 +230,46 @@ for td = D.task
         ylabel(ax, sprintf('%s %s', grpLabel{g}, hgLabel));
         Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig6_Inclination_vs_HG_%s_%s', S.grp{g}, td.label), Info);
     end
+end
 
-    % ---------- Fig7 : SIR PRE (Moroder) x amplitude HG, PRE et POST ----------
-    % Même format que Fig6, pour comparer l'inclinaison à la référence
-    % scapulaire (approximation cinématique de la SIR, assis, ANALYTIC2 PRE)
-    for g = 1:2
-        fig = newFig(S, 8.5, 7.5);
-        ax = axes('Parent', fig); hold(ax, 'on');
-        [n, r, p, b] = scatterFit(ax, sir, hg{g}, S.col(g, :), U);
-        % Marge en haut : la SIR est centrée (≈ 36°), le texte en haut à
-        % droite recouvrirait les points sans elle
-        yl = ylim(ax); ylim(ax, [yl(1), yl(1) + 1.25 * (yl(2) - yl(1))]);
-        text(ax, 0.97, 0.97, sprintf('n = %d\nr = %.2f, %s\nslope = %.2f °/°', n, r, fmtPen(p), b), ...
-            'Units', 'normalized', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'top', ...
-            'FontName', S.font, 'FontSize', S.size);
-        Info(end + 1) = row('Fig7', td.label, S.grp{g}, n, r, p, b, NaN); %#ok<AGROW>
-        xlabel(ax, 'Preoperative scapular internal rotation (°)');
-        ylabel(ax, sprintf('%s %s', grpLabel{g}, hgLabel));
-        Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig7_SIR_vs_HG_%s_%s', S.grp{g}, td.label), Info);
+% ---------- Fig7 : matrice posture PRE x amplitude HG ----------
+% Régression linéaire simple (non ajustée) de l'amplitude HG sur chaque
+% mesure de posture PRE : pente B (°/°) avec IC 95 %, r de Pearson, p ;
+% Holm sur les 16 cases (4 postures x flexion, abduction x PRE, POST).
+% Échantillon commun : épaules avec les 4 postures et l'amplitude HG de la
+% colonne.
+stCol = {'Inclinaison_thoracique_Pre_Calibration3', 'Protraction_scapulaire_Pre', ...
+         'Rotation_mediale_scapulaire_Pre', 'Bascule_anterieure_scapulaire_Pre'};
+stLabel = {'Thoracic inclination', 'Protraction', 'Medial rotation', 'Anterior tilt'};
+Matrix = struct('Posture', {}, 'Task', {}, 'Group', {}, 'n', {}, 'B', {}, 'B_CI95_low', {}, ...
+    'B_CI95_high', {}, 'r', {}, 'p', {}, 'p_Holm', {});
+manque = stCol(~cellfun(@(c) U.hasCol(P, c), stCol));
+if ~isempty(manque)
+    warning('PlotArticleFigures:matrice', ['Fig7 non tracée : colonnes absentes de Data_posture (%s). ', ...
+        'Ajouter l''orientation scapulothoracique au registre puis regénérer Data_posture.'], strjoin(manque, ', '));
+else
+    X = cell2mat(cellfun(@(c) U.getCol(P, c), stCol(:), 'UniformOutput', false));   % 4 x n
+    colTask = [1 2 1 2]; colGrp = [1 1 2 2];
+    [B, R, Pv, N] = deal(NaN(4, 4));
+    for c = 1:4
+        y = hgAll{colTask(c), colGrp(c)};
+        v = ~isnan(y) & all(~isnan(X), 1);
+        for k = 1:4
+            [b, ~, lo, hi] = U.slopeTest(X(k, v), y(v));
+            [r, p] = U.pearsonP(X(k, v), y(v));
+            B(k, c) = b; R(k, c) = r; Pv(k, c) = p; N(k, c) = nnz(v);
+            Matrix(end + 1) = struct('Posture', stLabel{k}, 'Task', D.task(colTask(c)).label, ...
+                'Group', S.grp{colGrp(c)}, 'n', nnz(v), 'B', b, 'B_CI95_low', lo, 'B_CI95_high', hi, ...
+                'r', r, 'p', p, 'p_Holm', NaN); %#ok<AGROW>
+            Info(end + 1) = row(['Fig7_' stLabel{k}], D.task(colTask(c)).label, S.grp{colGrp(c)}, ...
+                nnz(v), r, p, b, NaN); %#ok<AGROW>
+        end
     end
+    Ph = U.holm(Pv);
+    for q = 1:numel(Matrix), Matrix(q).p_Holm = Ph(q); end   % Matrix dans l'ordre colonne par colonne, comme Ph(:)
+    fig = plotMatrix(S, B, R, Ph, stLabel);
+    exportFig(fig, OutputFolder, 'Fig7_Posture_matrix');
+    for k = find(cellfun(@isempty, {Info.File})), Info(k).File = 'Fig7_Posture_matrix'; end
 end
 disp(['Figures de l''article écrites dans : ', OutputFolder]);
 fprintf('\nPart du thorax dans l''amplitude HG (%%, médiane, IC 95 %% bootstrap, Q1, Q3, %% > 25 %%) :\n');
@@ -243,6 +277,11 @@ disp(struct2table(Share));
 fprintf(['\nDécomposition de l''amplitude HG : HG ~ épaule (HT) + thorax flexion / extension + thorax ', ...
          'inclinaison latérale (coefficients en degrés HG par degré, IC 95 %%) :\n']);
 disp(struct2table(Decomp));
+if ~isempty(Matrix)
+    fprintf(['\nMatrice posture PRE x amplitude HG (Fig7) : pente B (°/°, IC 95 %%), r de Pearson, p, ', ...
+             'p ajusté de Holm sur les 16 cases :\n']);
+    disp(struct2table(Matrix));
+end
 end
 
 % =========================================================================
@@ -310,10 +349,49 @@ function Info = saveFig(fig, ax, S, folder, name, Info)
 set(ax, 'Box', 'off', 'TickDir', 'out', 'LineWidth', 0.75, 'FontName', S.font, 'FontSize', S.size, ...
     'Color', 'w', 'XColor', 'k', 'YColor', 'k');
 grid(ax, 'off');
+exportFig(fig, folder, name);
+for k = find(cellfun(@isempty, {Info.File})), Info(k).File = name; end
+end
+
+% Export PDF (vectoriel), SVG et PNG 600 dpi, puis fermeture
+function exportFig(fig, folder, name)
 base = fullfile(folder, name);
 exportgraphics(fig, [base '.pdf'], 'ContentType', 'vector');
 exportgraphics(fig, [base '.png'], 'Resolution', 600);
 print(fig, [base '.svg'], '-dsvg');
-for k = find(cellfun(@isempty, {Info.File})), Info(k).File = name; end
 close(fig);
+end
+
+% Matrice 4 x 4 (Fig7) : couleur = pente B (échelle symétrique, bleu-vert
+% négatif, rouge positif), texte = B (1 décimale, étoiles de Holm) et r ;
+% séparations blanches entre thorax / scapula et PRE / POST
+function fig = plotMatrix(S, B, R, Ph, rowLabel)
+fig = newFig(S, 14, 8.2);
+ax = axes(fig, 'Units', 'centimeters', 'Position', [3.3 1.9 8.2 5.9]);
+L = ceil(max(abs(B(:))) * 10) / 10;
+t = linspace(0, 1, 128)'; teal = [0.13 0.60 0.65]; red = [0.90 0.30 0.30];
+imagesc(ax, B); colormap(ax, [teal + (1 - teal) .* t; 1 - (1 - red) .* t(2:end)]); clim(ax, [-L L]);
+hold(ax, 'on');
+for c = 1:size(B, 2)
+    for k = 1:size(B, 1)
+        st = ''; if Ph(k, c) < 0.01, st = '**'; elseif Ph(k, c) < 0.05, st = '*'; end
+        tc = [0.15 0.15 0.15]; if abs(B(k, c)) / L > 0.65, tc = [1 1 1]; end
+        text(ax, c, k - 0.15, sprintf('B = %.1f%s', B(k, c), st), 'HorizontalAlignment', 'center', ...
+            'FontWeight', 'bold', 'Color', tc, 'FontSize', S.size);
+        text(ax, c, k + 0.2, sprintf('r = %.2f', R(k, c)), 'HorizontalAlignment', 'center', ...
+            'Color', tc, 'FontSize', S.size - 1);
+    end
+end
+plot(ax, [0.5 4.5], [1.5 1.5], 'w-', 'LineWidth', 3);
+plot(ax, [2.5 2.5], [0.5 4.5], 'w-', 'LineWidth', 3);
+set(ax, 'XTick', 1:4, 'XTickLabel', {'Flexion', 'Abduction', 'Flexion', 'Abduction'}, ...
+    'YTick', 1:4, 'YTickLabel', rowLabel, 'TickLength', [0 0], 'Box', 'off', 'Layer', 'bottom', ...
+    'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'FontName', S.font, 'FontSize', S.size);
+text(ax, 1.5, 5.0, 'Preoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, 3.5, 5.0, 'Postoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, 2.5, 5.35, 'HG elevation amplitude', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, -0.95, 3, 'Scapulothoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+cb = colorbar(ax, 'Units', 'centimeters', 'Position', [12.1 1.9 0.3 5.9]);
+cb.Label.String = 'Regression coefficient B (°/°)';
+cb.Ticks = [-L -L/2 0 L/2 L]; cb.TickLabels = compose('%.1f', cb.Ticks); cb.Box = 'off';
 end

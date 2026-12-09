@@ -28,7 +28,7 @@ methods (Static)
 % D.post   : postures PRE (feuille 'Posture') ; assis = début des essais
 %            ANALYTIC, debout = CALIBRATION3
 % D.metric : ROM (feuille 'Cinematique') et pic (feuille 'Cinematique_pics')
-% D.task   : ANALYTIC1 = flexion, ANALYTIC2 = scaption
+% D.task   : ANALYTIC1 = flexion, ANALYTIC2 = abduction
 % D.joint  : HT et HG
 % Colonne cinématique = <tâche>_<métrique>_<joint><_Pre|_Post>,
 % ex. analytic1_ROM_Humerothoracique_Pre
@@ -41,7 +41,7 @@ D.post = struct('name',  {'Inclination', 'SIR', 'InclinationStanding'}, ...
                           'Inclinaison thoracique debout PRE (deg)'});
 D.metric = struct('name', {'ROM', 'Pic'}, 'sheet', {'Cinematique', 'Cinematique_pics'}, 'key', {'ROM', 'MAX'});
 D.task   = struct('name', {'ANALYTIC1', 'ANALYTIC2'}, 'key', {'analytic1', 'analytic2'}, ...
-                  'label', {'flexion', 'scaption'});
+                  'label', {'flexion', 'abduction'});
 D.joint  = struct('name', {'HT', 'HG'}, 'col', {'Humerothoracique', 'Humerogravitaire'});
 D.groups    = {'PRE', 'POST'};
 D.grpSuffix = {'_Pre', '_Post'};
@@ -204,6 +204,17 @@ P   = arrayfun(@(i) PostureUtils.tPval(B(i) / SE(i), df), 1:k)';
 R2  = 1 - (res' * res) / sum((y - mean(y)).^2);
 b = B(2:end); se = SE(2:end); p = P(2:end);
 lo = b - tc * se; hi = b + tc * se;
+end
+
+% p ajustés de Holm, famille = tous les éléments de p (NaN ignorés), même
+% forme que p
+function q = holm(p)
+q = NaN(size(p));
+v = find(~isnan(p(:)));
+m = numel(v);
+if m == 0, return; end
+[ps, o] = sort(p(v));
+q(v(o)) = min(1, cummax((m - (1:m)' + 1) .* ps(:)));
 end
 
 % Médiane et IC 95 % par bootstrap (percentiles, nBoot tirages, graine fixe)

@@ -73,7 +73,7 @@ if nargin < 4, CurveQualityFiles = {}; end
 CurveQualityFiles = cellstr(CurveQualityFiles);
 
 tasks = {'ANALYTIC1', 'ANALYTIC2'};
-tlbl  = {'flexion', 'scaption'};
+tlbl  = {'flexion', 'abduction'};
 mets  = {'HG', 'HT', 'GH', 'ST', 'TX'};
 mlbl  = {'HG, élévation / gravité', 'HT, élévation / thorax', 'GH, élévation', ...
          'ST, rotation latérale', 'Thorax, flexion signée'};
@@ -438,7 +438,7 @@ r = struct('Population', '', 'Numero', NaN, 'Side', '', 'Session', '', 'Task', '
     'PipelineVerdict', '', 'PipelineReason', '', 'Flags', '');
 end
 
-% DOF tracé : HT et GH DOF3 en flexion (ZXY), DOF1 en scaption (XZY) ;
+% DOF tracé : HT et GH DOF3 en flexion (ZXY), DOF1 en abduction (XZY) ;
 % HG et ST DOF1 ; thorax DOF3
 function d = dofOf(met, t)
 switch met

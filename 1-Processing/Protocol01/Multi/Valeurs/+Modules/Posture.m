@@ -30,6 +30,11 @@
 %                      moyenne des 100 premières frames - approximation
 %                      cinématique de la SIR de Moroder (CT), non validée
 %                  moroder_R / moroder_L    : Type A (<=36) / B (<=46) / C
+%                  Protraction_R/L, MedialRotation_R/L, AnteriorTilt_R/L :
+%                      orientation scapulothoracique au repos (YXZ, 100
+%                      premières frames ; décembre 2026), exportée en
+%                      Protraction_<C>_deg, MedialRotation_<C>_deg,
+%                      AnteriorTilt_<C>_deg (NaN si absente du PostureSummary)
 %                Les trajectoires marqueurs n'étant pas gardées dans la
 %                base (FilterTrialForDatabase.m), toute autre définition de
 %                l'inclinaison demande de relancer MAIN_MULTI.m.
@@ -70,7 +75,7 @@
 %           Data_posture.xlsx (ex. analytic1_TXflex_Change_Post), puis
 %           inclinaison latérale signée du thorax (DOF1 X, > 0 = du côté
 %           opposé au bras mesuré), colonnes <tâche>_TXlat_<stat>_<Pre|Post>
-%           (en scaption, le tronc compense surtout par l'inclinaison
+%           (en abduction, le tronc compense surtout par l'inclinaison
 %           latérale)
 %           ThxFlexAsym (struct array) idem pour les épaules
 %           asymptomatiques (cycles du bras asymptomatique, session
@@ -104,14 +109,20 @@ methods (Static)
     % -------------------------------------------------------------------------
     Results = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, ...
         'Inclination_PRE_deg', {}, 'SIR_PRE_deg', {}, 'Moroder_PRE', {}, ...
-        'Inclination_POST_deg', {}, 'SIR_POST_deg', {}, 'Moroder_POST', {});
+        'Protraction_PRE_deg', {}, 'MedialRotation_PRE_deg', {}, 'AnteriorTilt_PRE_deg', {}, ...
+        'Inclination_POST_deg', {}, 'SIR_POST_deg', {}, 'Moroder_POST', {}, ...
+        'Protraction_POST_deg', {}, 'MedialRotation_POST_deg', {}, 'AnteriorTilt_POST_deg', {});
 
     % Épaules asymptomatiques (côté controlatéral, une seule session) - même
     % correspondance que ComputeClinicalContributionsFromDatabase.m
     AsymResults = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, 'Condition', {}, ...
-        'Inclination_deg', {}, 'SIR_deg', {}, 'Moroder', {});
+        'Inclination_deg', {}, 'SIR_deg', {}, 'Moroder', {}, ...
+        'Protraction_deg', {}, 'MedialRotation_deg', {}, 'AnteriorTilt_deg', {});
 
     conditions = {'PRE', 'POST'};
+    % Orientation scapulothoracique au repos (PostureSummary, ComputeThoraxPosture,
+    % décembre 2026) : NaN pour les épaules traitées avant (champ absent)
+    stVars = {'Protraction', 'MedialRotation', 'AnteriorTilt'};
 
     % Flexion thoracique signée pendant le geste (voir summariseThoraxFlexion) :
     % une ligne par patient/côté/tâche/condition, mise en large à l'export
@@ -157,12 +168,16 @@ methods (Static)
                             Results(ri).(['Inclination_', c{1}, '_deg']) = NaN;
                             Results(ri).(['SIR_', c{1}, '_deg'])         = NaN;
                             Results(ri).(['Moroder_', c{1}])             = '';
+                            for st = stVars, Results(ri).([st{1}, '_', c{1}, '_deg']) = NaN; end
                         end
                     end
 
                     Results(ri).(['Inclination_', condition, '_deg']) = getNum(ps, 'thoracic_curvature_angle');
                     Results(ri).(['SIR_', condition, '_deg'])         = getNum(ps, ['SIR_', side]);
                     Results(ri).(['Moroder_', condition])             = shortMoroderType(getStr(ps, ['moroder_', side]));
+                    for st = stVars
+                        Results(ri).([st{1}, '_', condition, '_deg']) = getNum(ps, [st{1}, '_', side]);
+                    end
                 end
             end
 
@@ -199,6 +214,9 @@ methods (Static)
                 AsymResults(ai).Inclination_deg = getNum(ps, 'thoracic_curvature_angle');
                 AsymResults(ai).SIR_deg         = getNum(ps, ['SIR_', asymSide]);
                 AsymResults(ai).Moroder         = shortMoroderType(getStr(ps, ['moroder_', asymSide]));
+                for st = stVars
+                    AsymResults(ai).([st{1}, '_deg']) = getNum(ps, [st{1}, '_', asymSide]);
+                end
             end
             % Flexion thoracique signée, cycles du bras asymptomatique
             for iT = 1:numel(flexTasks)
@@ -237,12 +255,15 @@ methods (Static)
     % -------------------------------------------------------------------------
     Results = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, ...
         'Inclination_PRE_deg', {}, 'SIR_PRE_deg', {}, 'Moroder_PRE', {}, ...
-        'Inclination_POST_deg', {}, 'SIR_POST_deg', {}, 'Moroder_POST', {});
+        'Protraction_PRE_deg', {}, 'MedialRotation_PRE_deg', {}, 'AnteriorTilt_PRE_deg', {}, ...
+        'Inclination_POST_deg', {}, 'SIR_POST_deg', {}, 'Moroder_POST', {}, ...
+        'Protraction_POST_deg', {}, 'MedialRotation_POST_deg', {}, 'AnteriorTilt_POST_deg', {});
 
     % Épaules asymptomatiques (côté controlatéral, une seule session) - même
     % correspondance que ComputeClinicalContributionsFromDatabase.m
     AsymResults = struct('Numero', {}, 'PatientID', {}, 'Side', {}, 'Task', {}, 'Condition', {}, ...
-        'Inclination_deg', {}, 'SIR_deg', {}, 'Moroder', {});
+        'Inclination_deg', {}, 'SIR_deg', {}, 'Moroder', {}, ...
+        'Protraction_deg', {}, 'MedialRotation_deg', {}, 'AnteriorTilt_deg', {});
 
     conditions = {'PRE', 'POST'};
 

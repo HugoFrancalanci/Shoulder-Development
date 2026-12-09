@@ -32,7 +32,7 @@
 %                     seul HT en flexion (DOF3 Z) a le signe opposé à
 %                     gauche ; signe conservé, jamais replié. Exemples :
 %                     ST rotation latérale (vers le haut) négative, HT
-%                     élévation en scaption négative, HT flexion positive.
+%                     élévation en abduction négative, HT flexion positive.
 %                  sens du mouvement  s = Sens(articulation, tâche), +1 / -1
 %                     dans cette convention ; NaN = pas de sens fixe
 %                     (thorax en rotation axiale).
@@ -71,7 +71,7 @@ properties (Constant)
     % droit, par tâche (ANALYTIC1 à 4)
     MiroirGauche = struct('HG', [1 1 1 1], 'HT', [-1 1 1 1], 'GH', [1 1 1 1], 'ST', [1 1 1 1], 'TX', [1 1 1 1]);
     % Sens du mouvement dans cette convention, par tâche : élévations
-    % (flexion, scaption) puis rotations (externe, interne)
+    % (flexion, abduction) puis rotations (externe, interne)
     Sens = struct('HG', [-1 -1 -1 1], 'HT', [1 -1 -1 1], 'GH', [1 -1 -1 1], ...
                   'ST', [-1 -1 -1 1], 'TX', [1 1 NaN NaN]);
     % Mesuré le 26.11.2026 sur les 207 épaules (cycle retenu, pré et post,

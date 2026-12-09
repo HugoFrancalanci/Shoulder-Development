@@ -17,6 +17,8 @@
 %                  - Statistical summary of thorax kinematics
 %                  - Thoracic curvature angle (Cobb approach)
 %                  - Moroder classification (scapular internal rotation)
+%                  - Resting scapulothoracic orientation (protraction,
+%                    medial rotation, anterior tilt ; December 2026)
 %
 % Inputs  : Trial   (struct)  with Joint(11).Euler.full, Segment(4).T.full,
 %                             Marker and Joint(3), Joint(8) populated
@@ -150,6 +152,34 @@ Trial.Joint(11).PostureSummary.SIR_R     = round(SIR_R, 1);
 Trial.Joint(11).PostureSummary.SIR_L     = round(SIR_L, 1);
 Trial.Joint(11).PostureSummary.moroder_R = moroder_R;
 Trial.Joint(11).PostureSummary.moroder_L = moroder_L;
+
+% -------------------------------------------------------------------------
+% RESTING SCAPULOTHORACIC ORIENTATION (3 DOF)
+% -------------------------------------------------------------------------
+% Mean of the YXZ angles of the scapula relative to the thorax (Wu et al.
+% 2005) over the same first 100 frames (patient at rest), read in
+% Joint(3) / Joint(8).Euler.full, i.e. with the side conventions of
+% ComputeKinematics (left side already mirrored) :
+%   Protraction    = DOF1 Y (pos 2), + = protraction (signed SIR)
+%   MedialRotation = DOF2 X (pos 1), + = medial rotation
+%   AnteriorTilt   = - DOF3 Z (pos 3), + = anterior tilt (Z : + = posterior tilt)
+% Positive values = greater protraction, medial rotation and anterior tilt.
+% NaN when Euler.full is not computed (trials other than ANALYTIC and
+% FUNCTIONAL, e.g. CALIBRATION3), as for the SIR.
+stJoint = {'R', 3; 'L', 8};
+for s = 1:size(stJoint, 1)
+    [prot, medRot, antTilt] = deal(NaN);
+    j = stJoint{s, 2};
+    if length(Trial.Joint) >= j && ~isempty(Trial.Joint(j).Euler.full)
+        E       = Trial.Joint(j).Euler.full(1, :, 1:nMoroder);
+        prot    =  mean(squeeze(E(1, 2, :)), 'omitnan');
+        medRot  =  mean(squeeze(E(1, 1, :)), 'omitnan');
+        antTilt = -mean(squeeze(E(1, 3, :)), 'omitnan');
+    end
+    Trial.Joint(11).PostureSummary.(['Protraction_',    stJoint{s, 1}]) = round(prot, 1);
+    Trial.Joint(11).PostureSummary.(['MedialRotation_', stJoint{s, 1}]) = round(medRot, 1);
+    Trial.Joint(11).PostureSummary.(['AnteriorTilt_',   stJoint{s, 1}]) = round(antTilt, 1);
+end
 
 end
 

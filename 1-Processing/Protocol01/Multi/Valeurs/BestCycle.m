@@ -22,7 +22,7 @@
 %                     120 deg sur WrapWin = 3 points : repliement étalé sur
 %                     plusieurs points par le rééchantillonnage à 101 points,
 %                     invisible point à point, ajouté le 26.11.2026 après
-%                     n°59 scaption post cycle 3, HT de -144 à +37 deg, 132
+%                     n°59 abduction post cycle 3, HT de -144 à +37 deg, 132
 %                     deg sur 3 points pour 77 deg au plus d'un point au
 %                     suivant ; sur toute la cohorte, élévations, 99,9 % des
 %                     cycles sans saut restent sous 91 deg sur 3 points et

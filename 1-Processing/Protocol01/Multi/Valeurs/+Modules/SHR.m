@@ -16,7 +16,7 @@
 %                analyses du projet TPC2 (Analyses/F5_SHR/TPC2_SHR).
 %                Cycle : le cycle retenu des autres familles (BestCycle.select
 %                sur les angles de cycles.mat).
-%                Tâches : ANALYTIC1 (flexion) et ANALYTIC2 (scaption), PRE et
+%                Tâches : ANALYTIC1 (flexion) et ANALYTIC2 (abduction), PRE et
 %                POST, côté de l'épaule.
 %                  Modules.SHR.epaule(D, Fichier) : lignes d'une épaule (D lu
 %                    dans cycles.mat, Fichier = son chemin ; le .mat complet

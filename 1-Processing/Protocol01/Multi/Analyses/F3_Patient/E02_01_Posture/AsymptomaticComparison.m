@@ -25,7 +25,7 @@
 %                Feuilles lues : Posture, Cinematique, Cinematique_pics,
 %                Cinematique_thorax et leurs versions _Asym (colonnes
 %                <tâche>_<ROM|MAX>_<joint>_Asym, Session, Cote...).
-%                ANALYTIC1 = flexion, ANALYTIC2 = scaption.
+%                ANALYTIC1 = flexion, ANALYTIC2 = abduction.
 %                Textes des figures sans tiret ni tiret long.
 %
 %                Réserves : 26 épaules (puissance faible : |r| détectable
@@ -54,7 +54,7 @@ function [Ref, Pair, Post] = AsymptomaticComparison(DataFile, OutputFile)
 if nargin < 2, OutputFile = ''; end
 rng(1);   % jitter des points reproductible
 
-taskDef = struct('key', {'analytic1', 'analytic2'}, 'label', {'flexion', 'scaption'});
+taskDef = struct('key', {'analytic1', 'analytic2'}, 'label', {'flexion', 'abduction'});
 metricDef = struct('name', {'ROM', 'Pic'}, 'key', {'ROM', 'MAX'});
 grpName = {'PRE', 'POST', 'ASYM'};
 grpLbl  = {'rTSA PRE', 'rTSA POST', 'Saines'};
@@ -119,7 +119,7 @@ for iT = 1:numel(taskDef)
                Ref(k).Diff_ASYMminusPOST, fmtP(Ref(k).p_Welch_vs_POST), Ref(k).g_vs_POST)}, 'FontSize', 8);
     end
 end
-sgtitle(figR, 'Épaules saines controlatérales vs épaules rTSA : flexion (ligne 1), scaption (ligne 2)', 'FontSize', 11);
+sgtitle(figR, 'Épaules saines controlatérales vs épaules rTSA : flexion (ligne 1), abduction (ligne 2)', 'FontSize', 11);
 footnote(figR, sprintf(['Données : %s. Changement thorax = thorax au pic d''élévation HG moins thorax au début du ', ...
     'cycle (> 0 = le tronc se redresse). Welch, g de Hedges. Trait noir : médiane, barre : écart interquartile.'], getFileName(DataFile)));
 
@@ -181,7 +181,7 @@ for iT = 1:numel(taskDef)
     end
 end
 figure(figC);
-sgtitle(figC, {'Même patient, même session : côté opéré vs côté sain, flexion (ligne 1), scaption (ligne 2)', ...
+sgtitle(figC, {'Même patient, même session : côté opéré vs côté sain, flexion (ligne 1), abduction (ligne 2)', ...
     'Pic HG | pic HT | HG moins HT (ROM)'}, 'FontSize', 10);
 footnote(figC, sprintf(['Données : %s. Côté opéré PRE (orange) ou POST (bleu) de la session de l''épaule saine ', ...
     '(vert), t apparié. Élévations bilatérales : thorax commun aux deux côtés.'], getFileName(DataFile)));
@@ -242,7 +242,7 @@ for iT = 1:numel(taskDef)
     end
 end
 sgtitle(figP, {'Posture et élévation : épaules rTSA POST (posture PRE) vs épaules saines (posture de la session)', ...
-    'flexion (ligne 1), scaption (ligne 2)'}, 'FontSize', 10);
+    'flexion (ligne 1), abduction (ligne 2)'}, 'FontSize', 10);
 footnote(figP, sprintf(['Données : %s. Pearson, IC 95 %% de Fisher. Avec 26 épaules saines, seules des ', ...
     'corrélations d''environ 0.5 ou plus sont détectables : résultats exploratoires.'], getFileName(DataFile)));
 

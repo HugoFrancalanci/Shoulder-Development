@@ -13,7 +13,7 @@
 %                     la scapula (SRS vers SAA) vs axe médio-latéral du
 %                     thorax = 1re rotation Y de la séquence YXZ ;
 %                  3) HG et HT : au repos et au pic d'élévation, en flexion
-%                     (vue sagittale, HT = rotation Z de ZXY) et en scaption
+%                     (vue sagittale, HT = rotation Z de ZXY) et en abduction
 %                     (vue de face, HT = rotation X de XZY) ; HG = élévation
 %                     X de la séquence YXY dans le repère gravitaire ; courbes
 %                     HG, HT et thorax au cours de l'essai ;
@@ -187,7 +187,7 @@ if strcmp(side, 'R'), jHT = 1; jHG = 12; gj = 'RGJC'; ej = 'REJC'; else, jHT = 6
 cHG = [0 0.45 0.74]; cHT = [0.85 0.33 0.10]; cTX = [0.45 0.45 0.45];
 % thorax : flexion (Joint 11 DOF3 Z) dans les deux tâches, comme le pipeline
 taskDef = {'ANALYTIC1', 'flexion', 3, 'vue sagittale', 'flexion du thorax'; ...
-           'ANALYTIC2', 'scaption', 1, 'vue de face', 'flexion du thorax'};
+           'ANALYTIC2', 'abduction', 1, 'vue de face', 'flexion du thorax'};
 fig3 = figure('Color', 'w', 'Position', [0 0 1900 1150]);
 for it = 1:2
     t = getTrial(Tpost, taskDef(it, 1));
@@ -253,10 +253,10 @@ for it = 1:2
     Info.(sprintf('HT_peak_%s', taskDef{it, 2})) = ht(fPk);
 end
 sgtitle(fig3, sprintf(['HG (humérus / gravité) et HT (humérus / thorax), patient n°%d (POST, assis) : ', ...
-    'flexion (ligne 1), scaption (ligne 2)'], Numero), 'FontSize', 13);
+    'flexion (ligne 1), abduction (ligne 2)'], Numero), 'FontSize', 13);
 footnote(fig3, ['HG (bleu, arc depuis la verticale) : élévation X de la séquence YXY de l''humérus dans le repère ', ...
     'gravitaire (verticale du laboratoire, direction antérieure du plan du thorax au repos). HT (orange, arc depuis ', ...
-    'l''axe du thorax) : flexion = rotation Z (ZXY), scaption = rotation X (XZY). Valeurs du pipeline ; tracés projetés.']);
+    'l''axe du thorax) : flexion = rotation Z (ZXY), abduction = rotation X (XZY). Valeurs du pipeline ; tracés projetés.']);
 exportAll(fig3, fullfile(OutputFolder, 'Illustration_HG_HT'));
 
 % -------------------------------------------------------------------------
@@ -350,7 +350,7 @@ for it = 1:2
     end
     title(ax, {sprintf('au pic : HG moins HT %+.1f°, thorax %+.1f°', dm(ipm), txm(ipm)), msg}, 'FontSize', 10);
 end
-sgtitle(fig4, sprintf(['Contribution du thorax, patient n°%d (POST, assis) : flexion (ligne 1), scaption (ligne 2), ', ...
+sgtitle(fig4, sprintf(['Contribution du thorax, patient n°%d (POST, assis) : flexion (ligne 1), abduction (ligne 2), ', ...
     'cycle moyen des %d cycles'], Numero, nc), 'FontSize', 13);
 footnote(fig4, ['Thorax : flexion par rapport au repère gravitaire (Joint 11, DOF Z), signée (négatif = flexion, positif = ', ...
     'extension). Repos = 3 premières images du cycle ; au pic = image du pic d''élévation HG ; ROM = max moins min du signal ', ...

@@ -200,7 +200,7 @@ end
 % HT vs posture = -1) : test de l'artefact géométrique. Réserve : HT
 % (Cardan, plan du thorax) et HG (YXY, élévation 3D) ne sont pas définis de
 % la même façon. Figure : inclinaison assis seulement, lignes flexion /
-% scaption, colonnes HG moins HT vs inclinaison, ROM thorax vs
+% abduction, colonnes HG moins HT vs inclinaison, ROM thorax vs
 % inclinaison, r(inclinaison, HT) vs r(inclinaison, HG).
 function R = testHGminusHT(U, D, P, K, Kthx, md, DataFile)
 R = struct('Metric', {}, 'Task', {}, 'Movement', {}, 'Posture', {}, 'Group', {}, 'n', {}, ...
@@ -210,7 +210,7 @@ R = struct('Metric', {}, 'Task', {}, 'Movement', {}, 'Posture', {}, 'Group', {},
     'TX_Pearson_r', {}, 'TX_Pearson_p', {}, 'TX_Spearman_rho', {}, 'TX_Spearman_p', {});
 [~, iP, iK] = intersect(U.getCol(P, 'Numero'), U.getCol(K, 'Numero'), 'stable');
 cols = D.cols;
-fig = figure('Name', sprintf('HG moins HT, %s, flexion et scaption', md.name), 'Color', 'w');
+fig = figure('Name', sprintf('HG moins HT, %s, flexion et abduction', md.name), 'Color', 'w');
 for iT = 1:numel(D.task)
     td = D.task(iT);
     for pd = D.post
@@ -273,7 +273,7 @@ for iT = 1:numel(D.task)
     end
 end
 figure(fig);
-sgtitle(sprintf('HG moins HT vs inclinaison assis, %s : flexion (ligne 1) et scaption (ligne 2) (%s)', ...
+sgtitle(sprintf('HG moins HT vs inclinaison assis, %s : flexion (ligne 1) et abduction (ligne 2) (%s)', ...
     md.name, U.fileName(DataFile)), 'Interpreter', 'none');
 end
 

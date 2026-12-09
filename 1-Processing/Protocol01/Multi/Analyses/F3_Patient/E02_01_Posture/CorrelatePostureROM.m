@@ -6,7 +6,7 @@
 % Description:   Corrélation entre la posture PRÉ-opératoire (inclinaison
 %                thoracique assis et debout, SIR de Moroder) et l'élévation
 %                du bras (HT et HG), PRE et POST, par tâche (ANALYTIC1 =
-%                flexion, ANALYTIC2 = scaption) et pour deux métriques :
+%                flexion, ANALYTIC2 = abduction) et pour deux métriques :
 %                ROM (feuille 'Cinematique') et pic (feuille
 %                'Cinematique_pics'). Hypothèse H2 de l'article.
 %                3 postures x 2 joints x 2 groupes x 2 tâches x 2 métriques

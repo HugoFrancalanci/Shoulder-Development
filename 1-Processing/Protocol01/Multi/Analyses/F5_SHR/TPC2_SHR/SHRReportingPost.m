@@ -3,7 +3,7 @@
 %                University of Geneva
 % Date       :   December 2026
 % -------------------------------------------------------------------------
-% Description:   SHR en POST, scaption (ANALYTIC2), pour l'abstract ISB :
+% Description:   SHR en POST, abduction (ANALYTIC2), pour l'abstract ISB :
 %                comparaison des familles de la scoping review (A GH:ST,
 %                B TH:ST, C TH:GH at peak, D contribution without a ratio)
 %                selon les trois formats de reporting (overall mean ratio,
@@ -444,7 +444,7 @@ for r = 1:numel(rows)
     end
 end
 [cName, iName] = bandNames(Opts);
-title(tl, {sprintf('SHR en scaption, %s : familles et formats de reporting', Opts.Condition), ...
+title(tl, {sprintf('SHR en abduction, %s : familles et formats de reporting', Opts.Condition), ...
     sprintf('Points : patients ; trait épais : %s ; barre / bande : %s ; pointillé : 2:1 d''Inman dans la famille', ...
     cName, iName)}, 'FontSize', 11, 'Color', ink);
 exportgraphics(fig, [outBase, '.png'], 'Resolution', 300);

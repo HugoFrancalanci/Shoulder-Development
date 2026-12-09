@@ -4,7 +4,7 @@
 % Date       :   October 2026
 % -------------------------------------------------------------------------
 % Description:   Courbes moyennes ± 1 SD de HG, HT, GH, ST et thorax pour
-%                trois populations, en flexion (ANALYTIC1) et scaption
+%                trois populations, en flexion (ANALYTIC1) et abduction
 %                (ANALYTIC2) :
 %                  rTSA PRE et rTSA POST : patients de la feuille 'Posture'
 %                      de Data_posture.xlsx (tri manuel), côté opéré ;
@@ -44,9 +44,9 @@
 % Outputs : Curves (struct) Curves.<PRE|POST|ASYM>.<ANALYTIC1|ANALYTIC2>
 %                  .<HG|HT|GH|ST|TX> = [n x 101] (une ligne par épaule),
 %                  .side = côté de chaque ligne
-%           + 1 figure 2 x 5 (lignes : flexion, scaption ; colonnes : HG,
+%           + 1 figure 2 x 5 (lignes : flexion, abduction ; colonnes : HG,
 %           HT, GH, ST, thorax)
-%           + 2 figures de vue d'ensemble 3 x 5 (flexion, scaption ;
+%           + 2 figures de vue d'ensemble 3 x 5 (flexion, abduction ;
 %           lignes : PRE, POST, épaules saines ; colonnes : HG, HT, GH, ST,
 %           thorax)
 % -------------------------------------------------------------------------
@@ -61,7 +61,7 @@
 function Curves = PlotMeanCurvesFromDatabase(DatabaseFile, DataFile, Metrics)
 
 tasks = {'ANALYTIC1', 'ANALYTIC2'};
-tlbl  = {'flexion', 'scaption'};
+tlbl  = {'flexion', 'abduction'};
 dofHT = [3 1];                      % DOF de HT et GH par tâche
 mets  = {'HG', 'HT', 'GH', 'ST', 'TX'};
 mlbl  = {'HG, élévation / gravité', 'HT, élévation / thorax', 'GH, élévation', ...
@@ -153,7 +153,7 @@ end
 
 plotFigures(Curves, tasks, tlbl, mets(sel), mlbl(sel), grps, glbl, cols);
 for g = 1:numel(grps)
-    fprintf('%s : %d courbes en flexion, %d en scaption\n', glbl{g}, ...
+    fprintf('%s : %d courbes en flexion, %d en abduction\n', glbl{g}, ...
         size(Curves.(grps{g}).ANALYTIC1.HG, 1), size(Curves.(grps{g}).ANALYTIC2.HG, 1));
 end
 
@@ -237,7 +237,7 @@ function s = signNote(mets)
 % Courbes signées, convention anatomique du côté droit (Orientation.m)
 parts = {'Angles signés, convention du côté droit'};
 if any(strcmp(mets, 'HG')), parts{end+1} = 'HG < 0 à l''élévation'; end
-if any(strcmp(mets, 'HT')) || any(strcmp(mets, 'GH')), parts{end+1} = 'HT et GH > 0 en flexion, < 0 en scaption'; end
+if any(strcmp(mets, 'HT')) || any(strcmp(mets, 'GH')), parts{end+1} = 'HT et GH > 0 en flexion, < 0 en abduction'; end
 if any(strcmp(mets, 'ST')), parts{end+1} = 'ST < 0 = rotation latérale'; end
 if any(strcmp(mets, 'TX')), parts{end+1} = 'thorax > 0 = extension'; end
 s = [strjoin(parts, ' ; '), '.'];

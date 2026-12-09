@@ -49,7 +49,7 @@ methods (Static)
     % le thorax est décrit par son ROM (signal signé) et la flexion signée
     % (Modules.Posture)
     % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
-    % plus de TX (flexion / extension) : en scaption, c'est surtout par
+    % plus de TX (flexion / extension) : en abduction, c'est surtout par
     % l'inclinaison latérale que le tronc compense. Hors pourcentages
     % (amplitude du signal signé, indépendante du sens).
 
@@ -199,7 +199,7 @@ methods (Static)
     % le thorax est décrit par son ROM (signal signé) et la flexion signée
     % (Modules.Posture)
     % TXlat : ROM de l'inclinaison latérale du thorax (Joint 11, DOF1 X), en
-    % plus de TX (flexion / extension) : en scaption, c'est surtout par
+    % plus de TX (flexion / extension) : en abduction, c'est surtout par
     % l'inclinaison latérale que le tronc compense. Hors pourcentages
     % (amplitude du signal signé, indépendante du sens).
 

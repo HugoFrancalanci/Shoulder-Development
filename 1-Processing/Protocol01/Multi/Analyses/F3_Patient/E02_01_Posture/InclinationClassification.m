@@ -22,7 +22,7 @@
 %                   c) Concordance avec Moroder : proportions, kappa de Cohen
 %                      entre types d'inclinaison et types A/B/C (SIR).
 %                   d) Élévation POST par type (pic et ROM, HG et HT,
-%                      flexion et scaption) : moyenne ± SD par type, Kruskal-
+%                      flexion et abduction) : moyenne ± SD par type, Kruskal-
 %                      Wallis (p, epsilon²), écart moyen type 3 - type 1 (comme
 %                      C - A chez Moroder). Classifications comparées :
 %                      inclinaison debout et assis (moyenne ± SD), k-means
@@ -82,7 +82,7 @@ morType(strcmpi(mor, 'A')) = 1; morType(strcmpi(mor, 'B')) = 2; morType(strcmpi(
 
 Kr = readSheet(DataFile, 'Cinematique');
 Kp = readSheet(DataFile, 'Cinematique_pics');
-tasks = struct('key', {'analytic1', 'analytic2'}, 'label', {'flexion', 'scaption'});
+tasks = struct('key', {'analytic1', 'analytic2'}, 'label', {'flexion', 'abduction'});
 outc = struct('name', {'Pic HG POST', 'Pic HT POST', 'ROM HG POST', 'ROM HT POST'}, ...
               'sheet', {'pics', 'pics', 'rom', 'rom'}, 'key', {'MAX', 'MAX', 'ROM', 'ROM'}, ...
               'joint', {'Humerogravitaire', 'Humerothoracique', 'Humerogravitaire', 'Humerothoracique'});
@@ -259,7 +259,7 @@ xticks(1:3); xticklabels({'A', 'B', 'C'}); yticks(1:3); yticklabels(nm);
 xlabel('Type de Moroder (SIR)'); ylabel('Type d''inclinaison debout'); axis square;
 title({'Concordance avec Moroder', sprintf('kappa de Cohen = %.2f', pd.kap)}, 'FontSize', 8);
 % 4 à 6 : pic HG POST par type
-lab = {sprintf('%s, flexion', 'Pic HG POST'), sprintf('%s, scaption', 'Pic HG POST'), 'Pic HG POST, scaption'};
+lab = {sprintf('%s, flexion', 'Pic HG POST'), sprintf('%s, abduction', 'Pic HG POST'), 'Pic HG POST, abduction'};
 grp = {pd.ty, pd.ty, morType}; gn = {nm, nm, {'A', 'B', 'C'}};
 tk = {tasks(1).key, tasks(2).key, tasks(2).key};
 for s = 1:3
