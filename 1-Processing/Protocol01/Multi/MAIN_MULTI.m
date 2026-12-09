@@ -78,6 +78,24 @@ end
 % Transmis à runProtocol01 via Folder
 Folder.skipKinematics = SkipKinematics;
 
+% Séances pas encore traitées par l'opérateur (09.12.2026) : une épaule n'entre
+% dans le run que si ses séances PRE et POST ont leur .mat des bornes des
+% cycles (dossier de la séance, écrit en dernier, après les C3D de Processed\).
+% Sinon elle attend le prochain run, retirée de tout le calcul (pas de valeurs
+% partielles). Numéros du registre gardés.
+if ~exist('PatientNumbers', 'var') || numel(PatientNumbers) ~= size(PatientSelection, 1)
+    PatientNumbers = (1:size(PatientSelection, 1))';
+end
+SelectionComplete = PatientSelection; NumerosComplets = PatientNumbers;   % pour l'export de fin de section
+[enAttente, seancesManquantes] = seancesNonTraitees(DataFolder, PatientSelection);
+if any(enAttente)
+    k = find(enAttente);
+    fprintf('En attente, retirées du run (séance sans .mat des bornes des cycles) : %s\n', strjoin(arrayfun(@(i) ...
+        sprintf('n°%d (%s)', PatientNumbers(i), seancesManquantes{i}), k(:)', 'UniformOutput', false), ', '));
+    PatientSelection = PatientSelection(~enAttente, :);
+    PatientNumbers   = PatientNumbers(~enAttente);
+end
+
 disp(['Patients à traiter : ', num2str(size(PatientSelection, 1))]);
 
 % -------------------------------------------------------------------------
@@ -391,7 +409,7 @@ end
 % (gardées dans leur cycles.mat), retraitées ou non ; replis sur Rab de même
 ReplisRab = [RabFallbackPerPatient{:}];
 if SaveDatabase && StockageProjet
-    FichiersEpaules = ShoulderFiles(DatabaseFile);
+    FichiersEpaules = epaulesTraitees(ShoulderFiles(DatabaseFile), DataFolder, SelectionComplete, NumerosComplets);
     [DataAvail, PatientInfos] = ReadShoulderSummaries(FichiersEpaules);
     Replis = cell(1, numel(FichiersEpaules));
     for i = 1:numel(FichiersEpaules)
@@ -448,7 +466,9 @@ run(fullfile(Folder.toolbox, 'Multi', 'userCommands_Multi.m')); % DatabaseFile, 
 % famille est reprise dans valeurs.mat de l'épaule sauf si cycles.mat, les
 % options (épaules asymptomatiques, seuil SCoRE) ou la version du module ont
 % changé ; RecomputeAll = true refait tout. Annoncé avant de commencer.
-FichiersEpaules = ShoulderFiles(DatabaseFile);
+% Épaules en attente (séance sans .mat des bornes des cycles, section 1) : dossier
+% gardé, mais hors des valeurs, des Excels et du registre
+FichiersEpaules = epaulesTraitees(ShoulderFiles(DatabaseFile), DataFolder, PatientSelection, PatientNumbers);
 if isempty(FichiersEpaules), error('MAIN_MULTI:noDatabase', 'Aucune épaule dans %s', DatabaseFile); end
 OptsValeurs = struct('AsymptomaticSelection', {AsymptomaticSelection}, 'ThresholdMM', 30);
 if ~exist('RecomputeAll', 'var'), RecomputeAll = false; end
@@ -563,7 +583,9 @@ if exist('PostThx', 'var'),        RegTables.Thorax           = ThoraxRows(PostT
 if exist('PostThxAsym', 'var'),    RegTables.ThoraxAsym       = ThoraxRows(PostThxAsym, true); end
 % Disponibilité des données de toutes les épaules, gardée dans leur cycles.mat
 % par la section 1 (controles.csv : le registre ne lit plus les Excels)
-if ~exist('FichiersEpaules', 'var'), FichiersEpaules = ShoulderFiles(DatabaseFile); end
+if ~exist('FichiersEpaules', 'var')
+    FichiersEpaules = epaulesTraitees(ShoulderFiles(DatabaseFile), DataFolder, PatientSelection, PatientNumbers);
+end
 Disponibilite = ReadShoulderSummaries(FichiersEpaules);
 ExportRegistre(RegistreFolder, RegTables, RegCourbes, ...
     struct('URL', RegistreURL, 'NbEpaules', size(PatientSelection, 1), 'CodeFolder', Folder.toolbox, ...
@@ -649,6 +671,43 @@ if length(matchIdx) > 1
     warning('Plusieurs sessions correspondent à "%s" dans %s : ambigu, la première est utilisée', key, patientFolder);
 end
 sessionPath = fullfile(patientFolder, sessionList(matchIdx(1)).name);
+end
+
+% Lignes de PatientSelection dont une séance n'est pas encore traitée : dossier
+% de la séance absent ou sans .mat (bornes des cycles) à sa racine. Motif :
+% 'POST', 'PRE' ou 'PRE, POST'. Dossier patient introuvable : laissé au run,
+% qui le signale.
+function [attente, motifs] = seancesNonTraitees(DataFolder, PatientSelection)
+n = size(PatientSelection, 1);
+attente = false(n, 1); motifs = repmat({''}, n, 1);
+d = dir(DataFolder); d = d([d.isdir] & ~startsWith({d.name}, '.'));
+nomsSeances = {'PRE', 'POST'};
+for iP = 1:n
+    m = find(endsWith({d.name}, ['_' num2str(PatientSelection{iP, 1})]), 1);
+    if isempty(m), continue; end
+    pf = fullfile(DataFolder, d(m).name);
+    manque = {};
+    for iC = 1:2
+        s = findSessionFolder(pf, PatientSelection{iP, 2 + iC});
+        if isempty(s) || isempty(dir(fullfile(s, '*.mat'))), manque{end + 1} = nomsSeances{iC}; end %#ok<AGROW>
+    end
+    attente(iP) = ~isempty(manque);
+    motifs{iP} = strjoin(manque, ', ');
+end
+end
+
+% Fichiers des épaules du projet sans celles en attente (dossiers
+% Patients\<n°>_<ID>_<côté> ; numéro lu au début du nom du dossier)
+function F = epaulesTraitees(F, DataFolder, PatientSelection, PatientNumbers)
+if isempty(F) || numel(PatientNumbers) ~= size(PatientSelection, 1), return; end
+attente = seancesNonTraitees(DataFolder, PatientSelection);
+if ~any(attente), return; end
+garde = true(size(F));
+for i = 1:numel(F)
+    [~, dossier] = fileparts(fileparts(F{i}));
+    garde(i) = ~ismember(str2double(extractBefore([dossier, '_'], '_')), PatientNumbers(attente));
+end
+F = F(garde);
 end
 
 function sides = parseSides(sideCode)

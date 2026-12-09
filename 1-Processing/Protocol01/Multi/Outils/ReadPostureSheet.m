@@ -24,7 +24,10 @@
 %                               POST et CALIBRATION3 POST (assis / debout),
 %                               Protraction_deg / MedialRotation_deg /
 %                               AnteriorTilt_deg ANALYTIC2 PRE (orientation
-%                               scapulothoracique au repos)
+%                               scapulothoracique au repos) ; sans SIR_deg
+%                               (regroupée sous Protraction_deg dans le
+%                               registre depuis le 09.12.2026), SIR =
+%                               valeur absolue de la protraction
 %                  Cinematique  <ART>_deg (HG : Fonctionnel ; HT, GH, ST, TX,
 %                               TXlat : Clinique) -> <tâche>_ROM_<joint>_<Pre|Post>
 %                               ; SHR_montee_30_90 et HT_fin_montee_30_90
@@ -108,6 +111,7 @@ switch sheet
         T = ajoute(T, A, lig, 'Protraction_scapulaire_Pre', {'Protraction_deg_ANALYTIC2_PRE'});
         T = ajoute(T, A, lig, 'Rotation_mediale_scapulaire_Pre', {'MedialRotation_deg_ANALYTIC2_PRE'});
         T = ajoute(T, A, lig, 'Bascule_anterieure_scapulaire_Pre', {'AnteriorTilt_deg_ANALYTIC2_PRE'});
+        T = sirDeProtraction(T, 'Rotation_scapulaire_interne_Pre', 'Protraction_scapulaire_Pre');
     case 'Posture_Asym'
         cote = A.cote(lig);
         T.Cote = cellfun(@(c) ternaire(strcmp(c, 'G'), 'R', 'L'), cote, 'UniformOutput', false);
@@ -119,6 +123,7 @@ switch sheet
         T = ajouteAsym(T, A, lig, sess, 'Protraction_scapulaire_Asym', 'Protraction_deg_ASYM_ANALYTIC2');
         T = ajouteAsym(T, A, lig, sess, 'Rotation_mediale_scapulaire_Asym', 'MedialRotation_deg_ASYM_ANALYTIC2');
         T = ajouteAsym(T, A, lig, sess, 'Bascule_anterieure_scapulaire_Asym', 'AnteriorTilt_deg_ASYM_ANALYTIC2');
+        T = sirDeProtraction(T, 'Rotation_scapulaire_interne_Asym', 'Protraction_scapulaire_Asym');
     case {'Cinematique', 'Cinematique_pics'}
         J = ternaire(strcmp(sheet, 'Cinematique'), ROM, PIC); m = ternaire(strcmp(sheet, 'Cinematique'), {'ROM', 'deg'}, {'MAX', 'max_deg'});
         [jj, cc, tt] = ndgrid(1:size(J, 1), 1:2, 1:2);   % ordre : tâche, examen, joint
@@ -212,6 +217,17 @@ A.asym = pre | post;
 A.session = repmat({''}, size(A.num));
 A.session(post) = {'POST'}; A.session(pre) = {'PRE'};
 fichier = DataFile; date = d.datenum; cache = A;
+end
+
+% ---- SIR absente du fichier (registre depuis le 09.12.2026 : SIR_deg regroupée
+% sous Protraction_deg, identique en valeur absolue) : valeur absolue de la
+% protraction, placée juste après l'inclinaison comme avant
+function T = sirDeProtraction(T, sir, prot)
+noms = T.Properties.VariableNames;
+if any(strcmp(noms, sir)) || ~any(strcmp(noms, prot)), return; end
+T.(sir) = abs(T.(prot));
+k = find(strncmp(noms, 'Inclinaison_thoracique_', 23), 1);
+if ~isempty(k), T = movevars(T, sir, 'After', noms{k}); end
 end
 
 % ---- Ajout d'une colonne de l'épaule opérée (premier nom trouvé parmi les candidats)

@@ -293,7 +293,9 @@ end
 % chaque colonne : courbe allant jusqu'à 90 deg de HT dans la tâche et
 % l'examen (dernier angle de la courbe >= SHRFinMin : la courbe s'arrête à
 % la dernière image sous 90 deg, de 1 à 3 deg plus bas selon
-% l'échantillonnage), SHR > 0 (SHR = 0 : calcul invalide) et les 4 postures.
+% l'échantillonnage), SHR > 0 (SHR = 0 : HT n'atteint pas 30 deg depuis le
+% repos, plage vide et courbe de zéros de ComputeSHR, sous les 90 deg de toute
+% façon) et les 4 postures.
 % Régression de ln(SHR) sur chaque posture (ratio très asymétrique) ; B
 % exprimé en % de variation du SHR par degré, 100 (exp(B) - 1). Holm sur
 % les 16 cases de cette matrice.
@@ -467,6 +469,7 @@ set(ax, 'XTick', 1:4, 'XTickLabel', xl, ...
 text(ax, 1.5, 5.0 + 0.25 * ~isempty(O.n), 'Preoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 text(ax, 3.5, 5.0 + 0.25 * ~isempty(O.n), 'Postoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 text(ax, 2.5, 5.35 + 0.25 * ~isempty(O.n), O.title, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, -0.95, 1, 'Thoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 text(ax, -0.95, 3, 'Scapulothoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 cb = colorbar(ax, 'Units', 'centimeters', 'Position', [12.1 1.9 0.3 5.9]);
 cb.Label.String = O.cbLabel;
