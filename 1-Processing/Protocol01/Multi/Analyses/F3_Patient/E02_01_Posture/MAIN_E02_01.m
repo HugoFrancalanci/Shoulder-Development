@@ -60,7 +60,7 @@ IllustrationInfo = PlotMeasureIllustrations(Folder, PatientSelection, DataFolder
 %% Figures de l'article
 % Format JSES, une par fichier, flexion et abduction ; toutes les
 % comparaisons sur l'amplitude (max moins min)
-[ArticleFigures, ThoracicShare, ThoracicDecomp, PostureMatrix] = PlotArticleFigures(PostureDataFile, ArticleFigureFolder);
+[ArticleFigures, ThoracicShare, ThoracicDecomp, PostureMatrix, PostureMatrixSHR] = PlotArticleFigures(PostureDataFile, ArticleFigureFolder);
 
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()

@@ -26,7 +26,13 @@
 %                Une ligne par épaule, tâche et examen (champ Condition) :
 %                SHR_montee_30_90 et SHR_descente_30_90 (moyenne de la courbe
 %                de SHR ajustée entre 30 et 90 deg de HT, montée puis
-%                descente du bras), Cycle (cycle retenu).
+%                descente du bras), HT_debut_ et HT_fin_montee_30_90,
+%                HT_debut_ et HT_fin_descente_30_90 (deg : premier et
+%                dernier angle HT de la grille 30 à 90 deg où la courbe
+%                existe ; interpoly3 ne la prolonge pas au-delà des images
+%                mesurées, donc fin < 90 si le bras n'atteint pas 90 deg, ou
+%                de 1 à 3 deg sous 90 selon l'échantillonnage du cycle ;
+%                ajouté le 09.12.2026), Cycle (cycle retenu).
 %                Le nom du module est celui de la source dans resultats.csv.
 % -------------------------------------------------------------------------
 % This work is licensed under the Creative Commons Attribution -
@@ -66,7 +72,11 @@ methods (Static)
                     end
                     r = struct('Numero', d.Numero, 'PatientID', d.PatientID, 'Side', s.side, 'Task', task, ...
                         'Condition', f, 'Cycle', sel.idx, ...
-                        'SHR_montee_30_90', valeur(tc, s, 1, sel.idx), 'SHR_descente_30_90', valeur(tc, s, 2, sel.idx));
+                        'SHR_montee_30_90', valeur(tc, s, 1, sel.idx), 'SHR_descente_30_90', valeur(tc, s, 2, sel.idx), ...
+                        'HT_debut_montee_30_90', borne(tc, s, 1, sel.idx, 'debut'), ...
+                        'HT_fin_montee_30_90', borne(tc, s, 1, sel.idx, 'fin'), ...
+                        'HT_debut_descente_30_90', borne(tc, s, 2, sel.idx, 'debut'), ...
+                        'HT_fin_descente_30_90', borne(tc, s, 2, sel.idx, 'fin'));
                     if isnan(r.SHR_montee_30_90) && isnan(r.SHR_descente_30_90), continue; end
                     lignes{end + 1} = r; %#ok<AGROW>
                 end
@@ -126,4 +136,25 @@ if ~isfield(S, 'SHR_mean') || numel(S.SHR_mean) < phase || ~isfield(S.SHR_mean(p
 x = S.SHR_mean(phase).(s.cycField);
 if isempty(x) || numel(x) < idx, return; end
 v = double(x(idx));
+end
+
+% Premier ('debut') ou dernier ('fin') angle HT (deg) de la grille 30 à 90
+% deg où la courbe de SHR ajustée existe (Trial.SHR.SHR_curve, NaN hors des
+% images mesurées) ; grille lue dans Trial.SHR.theta_HT (30:90 sinon)
+function v = borne(t, s, phase, idx, cote)
+v = NaN;
+if isempty(t) || isnan(idx) || ~isfield(t, 'SHR') || numel(t.SHR) < s.iSHR, return; end
+S = t.SHR(s.iSHR);
+if ~isfield(S, 'SHR_curve') || numel(S.SHR_curve) < phase || ~isfield(S.SHR_curve(phase), s.cycField), return; end
+y = S.SHR_curve(phase).(s.cycField);
+if isempty(y) || size(y, 4) < idx, return; end
+y = squeeze(y(1, 1, :, idx));
+x = (30:90)';
+if isfield(S, 'theta_HT') && numel(S.theta_HT) >= phase && isfield(S.theta_HT(phase), s.cycField)
+    g = S.theta_HT(phase).(s.cycField);
+    if size(g, 4) >= idx && size(g, 3) == numel(y), x = squeeze(g(1, 1, :, idx)); end
+end
+k = find(~isnan(y));
+if isempty(k), return; end
+if strcmp(cote, 'debut'), v = x(k(1)); else, v = x(k(end)); end
 end

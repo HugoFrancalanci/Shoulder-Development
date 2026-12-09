@@ -20,11 +20,16 @@
 %                Correspondance (fichier du registre -> ancien format) :
 %                  Posture      Inclination_deg / SIR_deg / Moroder ANALYTIC2
 %                               PRE, Inclination_deg CALIBRATION3 PRE,
+%                               Inclination_deg ANALYTIC1 PRE, ANALYTIC2
+%                               POST et CALIBRATION3 POST (assis / debout),
 %                               Protraction_deg / MedialRotation_deg /
 %                               AnteriorTilt_deg ANALYTIC2 PRE (orientation
 %                               scapulothoracique au repos)
 %                  Cinematique  <ART>_deg (HG : Fonctionnel ; HT, GH, ST, TX,
 %                               TXlat : Clinique) -> <tâche>_ROM_<joint>_<Pre|Post>
+%                               ; SHR_montee_30_90 et HT_fin_montee_30_90
+%                               (source SHR) -> <tâche>_SHR_montee_<Pre|Post>
+%                               et <tâche>_SHR_fin_<Pre|Post>
 %                  Cinematique_pics  <ART>_max_deg -> <tâche>_MAX_<joint>_...
 %                  Cinematique_thorax  TXflex_<S>, TXlat_<S> (source Thorax,
 %                               Posture_Summary.xlsx) -> <tâche>_TXflex_<S>_...
@@ -91,6 +96,12 @@ switch sheet
         T = ajoute(T, A, lig, 'Rotation_scapulaire_interne_Pre', {'SIR_deg_ANALYTIC2_PRE'});
         T = ajoute(T, A, lig, 'Moroder_type_pre', {'Moroder_ANALYTIC2_PRE'});
         T = ajoute(T, A, lig, 'Inclinaison_thoracique_Pre_Calibration3', {'Inclination_deg_CALIBRATION3_PRE'});
+        % Inclinaison assise au début de l'essai de flexion et inclinaisons
+        % POST (assise, debout), pour la comparaison assis / debout
+        % (PostureSecondaryAnalyses, 09.12.2026)
+        T = ajoute(T, A, lig, 'Inclinaison_thoracique_Pre_Analytic1', {'Inclination_deg_ANALYTIC1_PRE'});
+        T = ajoute(T, A, lig, 'Inclinaison_thoracique_Post', {'Inclination_deg_ANALYTIC2_POST'});
+        T = ajoute(T, A, lig, 'Inclinaison_thoracique_Post_Calibration3', {'Inclination_deg_CALIBRATION3_POST'});
         % Orientation scapulothoracique au repos (début de l'essai assis
         % ANALYTIC2, comme la SIR ; positif = protraction, rotation médiale,
         % bascule antérieure), dans le registre depuis décembre 2026
@@ -115,6 +126,18 @@ switch sheet
             t = tt(q); c = cc(q); j = jj(q);
             reg = sprintf('%s_%s_%s_%s', J{j, 2}, m{2}, upper(taches{t}), upper(conds{c}));
             T = ajoute(T, A, lig, sprintf('%s_%s_%s_%s', taches{t}, m{1}, J{j, 1}, conds{c}), {reg, [reg, '_', J{j, 3}]});
+        end
+        % Rythme scapulohuméral de Robert-Lachaine (source SHR, 09.12.2026) :
+        % SHR moyen en montée entre 30 et 90 deg de HT et dernier angle HT
+        % où la courbe existe (deg)
+        if strcmp(sheet, 'Cinematique')
+            for t = 1:2
+                for c = 1:2
+                    suf = sprintf('%s_%s', upper(taches{t}), upper(conds{c}));
+                    T = ajoute(T, A, lig, sprintf('%s_SHR_montee_%s', taches{t}, conds{c}), {['SHR_montee_30_90_', suf]});
+                    T = ajoute(T, A, lig, sprintf('%s_SHR_fin_%s', taches{t}, conds{c}), {['HT_fin_montee_30_90_', suf]});
+                end
+            end
         end
     case {'Cinematique_Asym', 'Cinematique_pics_Asym'}
         J = ternaire(strcmp(sheet, 'Cinematique_Asym'), ROM, PIC); m = ternaire(strcmp(sheet, 'Cinematique_Asym'), {'ROM', 'deg'}, {'MAX', 'max_deg'});

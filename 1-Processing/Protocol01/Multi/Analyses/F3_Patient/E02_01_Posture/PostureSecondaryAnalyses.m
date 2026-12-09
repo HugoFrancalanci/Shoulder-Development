@@ -11,7 +11,12 @@
 %                     48 / 19 %), chi² 2 x 3 ; corrélation inclinaison x SIR
 %                  2) inclinaison assis vs debout : Bland-Altman, ICC(A,1)
 %                     (McGraw et Wong 1996), t apparié, % de changement de
-%                     type d'inclinaison (moyenne ± 1 SD par position)
+%                     type d'inclinaison (moyenne ± 1 SD par position) ;
+%                     répétabilité assise (début de la flexion vs de
+%                     l'abduction, PRE), stabilité PRE -> POST debout et
+%                     assis (r, ICC(A,1)) ; association avec l'amplitude HG
+%                     par tâche et groupe : r debout et assis, test de Meng,
+%                     modèle commun HG ~ debout + assis (09.12.2026)
 %                  3) HG moins HT vs posture (ROM et pic) : pente (IC 95 %,
 %                     p vs 0 et vs -1 ; -1 = artefact géométrique du thorax
 %                     incliné), ROM du thorax vs posture, comparaison
@@ -23,9 +28,10 @@
 % Inputs  : DataFile    (char) chemin vers Data_posture.xlsx
 %           OutputFile  (char, optionnel) Excel de sortie, feuilles
 %                       'Moroder_Distribution', 'Correlation_Incl_SIR',
-%                       'Seated_vs_Standing', 'HG_minus_HT' ; '' = pas
+%                       'Seated_vs_Standing', 'Seated_vs_Standing_HG',
+%                       'HG_minus_HT' ; '' = pas
 %                       d'export
-% Outputs : MoroderDist, CorrInclSIR, SitStand, HGHT (struct)
+% Outputs : MoroderDist, CorrInclSIR, SitStand, HGHT, SitStandHG (struct)
 % -------------------------------------------------------------------------
 % Dependencies : PostureUtils
 % -------------------------------------------------------------------------
@@ -35,7 +41,7 @@
 % Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
 % -------------------------------------------------------------------------
 
-function [MoroderDist, CorrInclSIR, SitStand, HGHT] = PostureSecondaryAnalyses(DataFile, OutputFile)
+function [MoroderDist, CorrInclSIR, SitStand, HGHT, SitStandHG] = PostureSecondaryAnalyses(DataFile, OutputFile)
 
 if nargin < 2, OutputFile = ''; end
 U = PostureUtils;
@@ -43,9 +49,9 @@ D = U.defs();
 P = U.readSheet(DataFile, 'Posture');
 
 [MoroderDist, CorrInclSIR] = posturePRE(U, P, DataFile);
-SitStand = seatedStanding(U, P, DataFile);
-HGHT = [];
 Kthx = U.readSheet(DataFile, 'Cinematique');
+[SitStand, SitStandHG] = seatedStanding(U, D, P, Kthx, DataFile);
+HGHT = [];
 for md = D.metric
     HGHT = [HGHT, testHGminusHT(U, D, P, U.readSheet(DataFile, md.sheet), Kthx, md, DataFile)]; %#ok<AGROW>
 end
@@ -54,8 +60,9 @@ if ~isempty(OutputFile)
     writetable(struct2table(MoroderDist), OutputFile, 'Sheet', 'Moroder_Distribution');
     writetable(struct2table(CorrInclSIR), OutputFile, 'Sheet', 'Correlation_Incl_SIR');
     if ~isempty(SitStand), writetable(struct2table(SitStand), OutputFile, 'Sheet', 'Seated_vs_Standing'); end
+    if ~isempty(SitStandHG), writetable(struct2table(SitStandHG), OutputFile, 'Sheet', 'Seated_vs_Standing_HG'); end
     writetable(struct2table(HGHT), OutputFile, 'Sheet', 'HG_minus_HT');
-    disp(['Feuilles Moroder_Distribution, Correlation_Incl_SIR, Seated_vs_Standing, HG_minus_HT écrites : ', OutputFile]);
+    disp(['Feuilles Moroder_Distribution, Correlation_Incl_SIR, Seated_vs_Standing(_HG), HG_minus_HT écrites : ', OutputFile]);
 end
 end
 
@@ -138,14 +145,24 @@ end
 % =========================================================================
 %  2) INCLINAISON ASSIS vs DEBOUT
 % =========================================================================
-function S = seatedStanding(U, P, DataFile)
-S = [];
+% Accord assis (début de l'essai ANALYTIC2) vs debout (CALIBRATION3) PRE :
+% biais, limites d'accord, r, ICC(A,1) ; répétabilité assise dans la séance
+% (début de ANALYTIC1 vs début de ANALYTIC2, PRE) et stabilité PRE -> POST
+% de chaque mesure (r, ICC(A,1)) ; puis, par tâche et groupe, association
+% avec l'amplitude HG (feuille Cinematique) : r debout et assis, test de
+% Meng (corrélations dépendantes), modèle commun HG ~ debout + assis.
+% Colonnes ANALYTIC1 PRE et POST du registre : NaN si absentes.
+function [S, H] = seatedStanding(U, D, P, K, DataFile)
+S = []; H = [];
 if ~U.hasCol(P, 'Inclinaison_thoracique_Pre_Calibration3')
     disp('Inclinaison debout absente : analyse assis vs debout ignorée.');
     return;
 end
-sit   = U.getCol(P, 'Inclinaison_thoracique_Pre');
-stand = U.getCol(P, 'Inclinaison_thoracique_Pre_Calibration3');
+sit       = U.getCol(P, 'Inclinaison_thoracique_Pre');
+stand     = U.getCol(P, 'Inclinaison_thoracique_Pre_Calibration3');
+sit1      = optCol(U, P, 'Inclinaison_thoracique_Pre_Analytic1');   % assis, début de l'essai de flexion
+sitPost   = optCol(U, P, 'Inclinaison_thoracique_Post');
+standPost = optCol(U, P, 'Inclinaison_thoracique_Post_Calibration3');
 v = ~isnan(sit) & ~isnan(stand);
 a = sit(v); b = stand(v); d = a - b;
 [r, pr] = U.pearsonP(a, b);
@@ -158,6 +175,33 @@ S = struct('n', numel(a), 'Seated_mean', mean(a), 'Seated_SD', std(a), 'Standing
     'Bias_seated_minus_standing', mD, 'Bias_CI95_low', loD, 'Bias_CI95_high', hiD, 'p_paired_t', pD, ...
     'SD_diff', sdD, 'LoA_low', mD - 1.96 * sdD, 'LoA_high', mD + 1.96 * sdD, ...
     'Pearson_r', r, 'Pearson_p', pr, 'ICC_A1', icc, 'Pct_changement_type_inclinaison', classChange);
+% Répétabilité assise dans la séance (flexion vs abduction, PRE)
+[S.Repeat_seated_n, S.Repeat_seated_r, S.Repeat_seated_ICC_A1, S.Repeat_seated_diff_mean, S.Repeat_seated_diff_SD] = ...
+    pairStats(U, sit1, sit);
+% Stabilité PRE -> POST, debout et assis
+[S.Stability_standing_n, S.Stability_standing_r, S.Stability_standing_ICC_A1] = pairStats(U, stand, standPost);
+[S.Stability_seated_n, S.Stability_seated_r, S.Stability_seated_ICC_A1] = pairStats(U, sit, sitPost);
+
+% Association avec l'amplitude HG, debout vs assis
+num = U.getCol(P, 'Numero');
+H = struct('Task', {}, 'Movement', {}, 'Group', {}, 'n', {}, 'r_standing', {}, 'p_standing', {}, ...
+    'r_seated', {}, 'p_seated', {}, 'r_standing_seated', {}, 'Z_Meng', {}, 'p_Meng', {}, ...
+    'B_standing_joint', {}, 'p_standing_joint', {}, 'B_seated_joint', {}, 'p_seated_joint', {});
+for td = D.task
+    for g = 1:numel(D.groups)
+        hg = U.alignCol(K, sprintf('%s_ROM_Humerogravitaire%s', td.key, D.grpSuffix{g}), num);
+        w = ~isnan(hg) & ~isnan(stand) & ~isnan(sit);
+        [rS, pS] = U.pearsonP(stand(w), hg(w));
+        [rA, pA] = U.pearsonP(sit(w), hg(w));
+        r12 = U.pearsonP(stand(w), sit(w));
+        [zM, pM] = mengZ(rS, rA, r12, nnz(w));
+        [bJ, ~, pJ] = U.olsFit(hg(w), [stand(w)', sit(w)']);
+        H(end + 1) = struct('Task', td.name, 'Movement', td.label, 'Group', D.groups{g}, 'n', nnz(w), ...
+            'r_standing', rS, 'p_standing', pS, 'r_seated', rA, 'p_seated', pA, 'r_standing_seated', r12, ...
+            'Z_Meng', zM, 'p_Meng', pM, 'B_standing_joint', bJ(1), 'p_standing_joint', pJ(1), ...
+            'B_seated_joint', bJ(2), 'p_seated_joint', pJ(2)); %#ok<AGROW>
+    end
+end
 
 col = [0.30 0.30 0.60];
 figure('Name', 'Inclinaison thoracique assis vs debout', 'Color', 'w');
@@ -177,6 +221,21 @@ xlabel('Moyenne assis et debout (deg)'); ylabel('Assis moins debout (deg)');
 title({sprintf('Biais = %.1f° [IC95 %.1f ; %.1f], %s', mD, loD, hiD, U.fmtP(pD)), ...
        sprintf('Limites d''accord à 95 %% : %.1f à %.1f°', S.LoA_low, S.LoA_high)}, 'FontSize', 9);
 sgtitle(sprintf('Inclinaison thoracique PRE : assis vs debout (%s)', U.fileName(DataFile)), 'Interpreter', 'none');
+end
+
+% Colonne optionnelle de Data_posture (NaN si absente)
+function x = optCol(U, P, name)
+if U.hasCol(P, name), x = U.getCol(P, name); else, x = NaN(1, height(P)); end
+end
+
+% Deux mesures appariées : n, r de Pearson, ICC(A,1), moyenne et SD de a - b
+function [n, r, icc, m, sd] = pairStats(U, a, b)
+v = ~isnan(a) & ~isnan(b); n = nnz(v);
+[r, icc, m, sd] = deal(NaN);
+if n < 3, return; end
+r = U.pearsonP(a(v), b(v));
+icc = iccA1([a(v)', b(v)']);
+m = mean(a(v) - b(v)); sd = std(a(v) - b(v));
 end
 
 % ICC(A,1) : accord absolu, deux facteurs, mesure unique (McGraw et Wong

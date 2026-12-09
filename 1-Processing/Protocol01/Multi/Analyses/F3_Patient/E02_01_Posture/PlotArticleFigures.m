@@ -41,6 +41,18 @@
 %                        (09.12.2026). Sautée avec un avertissement si
 %                        Data_posture n'a pas encore les colonnes
 %                        scapulothoraciques (registre)
+%                  Fig8 (H2, analyse secondaire) : matrice posture PRE x
+%                        rythme scapulohuméral (SHR de Robert-Lachaine en
+%                        montée, moyenne de la courbe GH / ST entre 30 et 90
+%                        deg de HT, source SHR du registre), mêmes lignes et
+%                        colonnes que la Fig7 ; épaules dont la courbe va
+%                        jusqu'à 90 deg de HT dans la tâche et l'examen de la
+%                        colonne (HT_fin_montee_30_90 >= 87 deg, à une image
+%                        du cycle près ; SHR = 0 exclu) ; régression de
+%                        ln(SHR) sur la posture, case = variation du SHR en %
+%                        par degré de posture, 100 (exp(B) - 1), et r ; Holm
+%                        sur ses 16 cases, séparé de la Fig7 ; n sous chaque
+%                        colonne (09.12.2026)
 %                Format : 8.5 cm de large (une colonne), Arial 8 pt, PRE
 %                rouge et POST bleu (contraste lisible par les
 %                daltoniens) ; export PDF vectoriel, SVG (Inkscape) et PNG
@@ -57,6 +69,9 @@
 %                         coefficients, IC 95 %, p
 %           Matrix        (struct array) matrice (Fig7) : posture, tâche,
 %                         groupe, n, B, IC 95 %, r, p, p de Holm
+%           MatrixSHR     (struct array) matrice (Fig8) : posture, tâche,
+%                         groupe, n, variation du SHR en % par degré avec
+%                         IC 95 %, r, p, p de Holm
 % -------------------------------------------------------------------------
 % Dependencies : PostureUtils
 % -------------------------------------------------------------------------
@@ -66,7 +81,7 @@
 % Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
 % -------------------------------------------------------------------------
 
-function [Info, Share, Decomp, Matrix] = PlotArticleFigures(DataFile, OutputFolder)
+function [Info, Share, Decomp, Matrix, MatrixSHR] = PlotArticleFigures(DataFile, OutputFolder)
 
 if ~isfolder(OutputFolder), mkdir(OutputFolder); end
 U = PostureUtils;
@@ -267,9 +282,59 @@ else
     end
     Ph = U.holm(Pv);
     for q = 1:numel(Matrix), Matrix(q).p_Holm = Ph(q); end   % Matrix dans l'ordre colonne par colonne, comme Ph(:)
-    fig = plotMatrix(S, B, R, Ph, stLabel);
+    fig = plotMatrix(S, B, R, Ph, stLabel, struct('title', 'HG elevation amplitude', ...
+        'cbLabel', 'Regression coefficient B (°/°)', 'fmt', 'B = %.1f%s', 'n', []));
     exportFig(fig, OutputFolder, 'Fig7_Posture_matrix');
     for k = find(cellfun(@isempty, {Info.File})), Info(k).File = 'Fig7_Posture_matrix'; end
+end
+
+% ---- Fig8 (H2, analyse secondaire) : posture PRE x rythme scapulohuméral
+% SHR de Robert-Lachaine en montée (source SHR du registre). Échantillon de
+% chaque colonne : courbe allant jusqu'à 90 deg de HT dans la tâche et
+% l'examen (dernier angle de la courbe >= SHRFinMin : la courbe s'arrête à
+% la dernière image sous 90 deg, de 1 à 3 deg plus bas selon
+% l'échantillonnage), SHR > 0 (SHR = 0 : calcul invalide) et les 4 postures.
+% Régression de ln(SHR) sur chaque posture (ratio très asymétrique) ; B
+% exprimé en % de variation du SHR par degré, 100 (exp(B) - 1). Holm sur
+% les 16 cases de cette matrice.
+SHRFinMin = 87;   % deg : courbe de SHR jusqu'à 90 deg de HT, à une image près
+MatrixSHR = struct('Posture', {}, 'Task', {}, 'Group', {}, 'n', {}, 'Change_pct', {}, ...
+    'Change_pct_CI95_low', {}, 'Change_pct_CI95_high', {}, 'r', {}, 'p', {}, 'p_Holm', {});
+shrNom = @(td, g, v) sprintf('%s_SHR_%s%s', td.key, v, D.grpSuffix{g});
+shrCols = {};
+for td = D.task
+    for g = 1:2, shrCols = [shrCols, {shrNom(td, g, 'montee'), shrNom(td, g, 'fin')}]; end %#ok<AGROW>
+end
+manque = [stCol(~cellfun(@(c) U.hasCol(P, c), stCol)), shrCols(~cellfun(@(c) U.hasCol(K, c), shrCols))];
+if ~isempty(manque)
+    warning('PlotArticleFigures:matriceSHR', ['Fig8 non tracée : colonnes absentes de Data_posture (%s). ', ...
+        'Ajouter le SHR (source SHR) au fichier du registre puis regénérer Data_posture.'], strjoin(manque, ', '));
+else
+    X = cell2mat(cellfun(@(c) U.getCol(P, c), stCol(:), 'UniformOutput', false));   % 4 x n
+    colTask = [1 2 1 2]; colGrp = [1 1 2 2];
+    [B, R, Pv] = deal(NaN(4, 4)); nCol = zeros(1, 4);
+    for c = 1:4
+        td = D.task(colTask(c)); g = colGrp(c);
+        shr = U.alignCol(K, shrNom(td, g, 'montee'), numP);
+        fin = U.alignCol(K, shrNom(td, g, 'fin'), numP);
+        v = fin >= SHRFinMin & shr > 0 & all(~isnan(X), 1);
+        y = log(shr(v)); nCol(c) = nnz(v);
+        for k = 1:4
+            [b, ~, lo, hi] = U.slopeTest(X(k, v), y);
+            [r, p] = U.pearsonP(X(k, v), y);
+            B(k, c) = 100 * (exp(b) - 1); R(k, c) = r; Pv(k, c) = p;
+            MatrixSHR(end + 1) = struct('Posture', stLabel{k}, 'Task', td.label, 'Group', S.grp{g}, ...
+                'n', nnz(v), 'Change_pct', B(k, c), 'Change_pct_CI95_low', 100 * (exp(lo) - 1), ...
+                'Change_pct_CI95_high', 100 * (exp(hi) - 1), 'r', r, 'p', p, 'p_Holm', NaN); %#ok<AGROW>
+            Info(end + 1) = row(['Fig8_' stLabel{k}], td.label, S.grp{g}, nnz(v), r, p, B(k, c), NaN); %#ok<AGROW>
+        end
+    end
+    Ph = U.holm(Pv);
+    for q = 1:numel(MatrixSHR), MatrixSHR(q).p_Holm = Ph(q); end
+    fig = plotMatrix(S, B, R, Ph, stLabel, struct('title', 'Scapulohumeral rhythm during arm raising', ...
+        'cbLabel', 'Change in SHR per degree (%)', 'fmt', '%+.1f %%%s', 'n', nCol));
+    exportFig(fig, OutputFolder, 'Fig8_Posture_SHR_matrix');
+    for k = find(cellfun(@isempty, {Info.File})), Info(k).File = 'Fig8_Posture_SHR_matrix'; end
 end
 disp(['Figures de l''article écrites dans : ', OutputFolder]);
 fprintf('\nPart du thorax dans l''amplitude HG (%%, médiane, IC 95 %% bootstrap, Q1, Q3, %% > 25 %%) :\n');
@@ -281,6 +346,11 @@ if ~isempty(Matrix)
     fprintf(['\nMatrice posture PRE x amplitude HG (Fig7) : pente B (°/°, IC 95 %%), r de Pearson, p, ', ...
              'p ajusté de Holm sur les 16 cases :\n']);
     disp(struct2table(Matrix));
+end
+if ~isempty(MatrixSHR)
+    fprintf(['\nMatrice posture PRE x SHR en montée (Fig8, courbe jusqu''à 90 deg de HT) : variation du SHR ', ...
+             '(%% par degré, IC 95 %%), r de Pearson sur ln(SHR), p, p ajusté de Holm sur les 16 cases :\n']);
+    disp(struct2table(MatrixSHR));
 end
 end
 
@@ -362,10 +432,12 @@ print(fig, [base '.svg'], '-dsvg');
 close(fig);
 end
 
-% Matrice 4 x 4 (Fig7) : couleur = pente B (échelle symétrique, bleu-vert
-% négatif, rouge positif), texte = B (1 décimale, étoiles de Holm) et r ;
-% séparations blanches entre thorax / scapula et PRE / POST
-function fig = plotMatrix(S, B, R, Ph, rowLabel)
+% Matrice 4 x 4 (Fig7, Fig8) : couleur = B (échelle symétrique, bleu-vert
+% négatif, rouge positif), texte = B (format O.fmt, étoiles de Holm) et r ;
+% séparations blanches entre thorax / scapula et PRE / POST. O.title : titre
+% des colonnes, O.cbLabel : légende de l'échelle, O.n : n sous chaque
+% colonne (vide = pas affiché)
+function fig = plotMatrix(S, B, R, Ph, rowLabel, O)
 fig = newFig(S, 14, 8.2);
 ax = axes(fig, 'Units', 'centimeters', 'Position', [3.3 1.9 8.2 5.9]);
 L = ceil(max(abs(B(:))) * 10) / 10;
@@ -376,7 +448,7 @@ for c = 1:size(B, 2)
     for k = 1:size(B, 1)
         st = ''; if Ph(k, c) < 0.01, st = '**'; elseif Ph(k, c) < 0.05, st = '*'; end
         tc = [0.15 0.15 0.15]; if abs(B(k, c)) / L > 0.65, tc = [1 1 1]; end
-        text(ax, c, k - 0.15, sprintf('B = %.1f%s', B(k, c), st), 'HorizontalAlignment', 'center', ...
+        text(ax, c, k - 0.15, sprintf(O.fmt, B(k, c), st), 'HorizontalAlignment', 'center', ...
             'FontWeight', 'bold', 'Color', tc, 'FontSize', S.size);
         text(ax, c, k + 0.2, sprintf('r = %.2f', R(k, c)), 'HorizontalAlignment', 'center', ...
             'Color', tc, 'FontSize', S.size - 1);
@@ -384,14 +456,19 @@ for c = 1:size(B, 2)
 end
 plot(ax, [0.5 4.5], [1.5 1.5], 'w-', 'LineWidth', 3);
 plot(ax, [2.5 2.5], [0.5 4.5], 'w-', 'LineWidth', 3);
-set(ax, 'XTick', 1:4, 'XTickLabel', {'Flexion', 'Abduction', 'Flexion', 'Abduction'}, ...
+xl = {'Flexion', 'Abduction', 'Flexion', 'Abduction'};
+for c = 1:numel(O.n)   % n sous l'étiquette de chaque colonne
+    text(ax, c, 4.95, sprintf('n = %d', O.n(c)), 'HorizontalAlignment', 'center', ...
+        'Color', [0.35 0.35 0.35], 'FontSize', S.size - 1);
+end
+set(ax, 'XTick', 1:4, 'XTickLabel', xl, ...
     'YTick', 1:4, 'YTickLabel', rowLabel, 'TickLength', [0 0], 'Box', 'off', 'Layer', 'bottom', ...
     'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'FontName', S.font, 'FontSize', S.size);
-text(ax, 1.5, 5.0, 'Preoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-text(ax, 3.5, 5.0, 'Postoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-text(ax, 2.5, 5.35, 'HG elevation amplitude', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, 1.5, 5.0 + 0.25 * ~isempty(O.n), 'Preoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, 3.5, 5.0 + 0.25 * ~isempty(O.n), 'Postoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, 2.5, 5.35 + 0.25 * ~isempty(O.n), O.title, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 text(ax, -0.95, 3, 'Scapulothoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 cb = colorbar(ax, 'Units', 'centimeters', 'Position', [12.1 1.9 0.3 5.9]);
-cb.Label.String = 'Regression coefficient B (°/°)';
+cb.Label.String = O.cbLabel;
 cb.Ticks = [-L -L/2 0 L/2 L]; cb.TickLabels = compose('%.1f', cb.Ticks); cb.Box = 'off';
 end
