@@ -429,9 +429,6 @@ PostureOutputFile = fullfile(ResultsFolder, 'Posture_Summary.xlsx');
 % fonctionner sur les deux machines.
 PostureDataFile          = fullfile(getenv('USERPROFILE'), 'OneDrive - Université de Genève', 'PhD Hugo', ...
     '05_Ressources', '01_Data', '01_Etudes', 'E02_01_Posture_rTSA', 'Data_posture.xlsx');
-% ArticleFolder : dossier Results de l'article (figures et illustrations)
-ArticleFolder            = fullfile(getenv('USERPROFILE'), 'OneDrive - Université de Genève', 'PhD Hugo', ...
-    '01_Etude', '02_Sub-projects 2', 'E02_Classification_rTSA', 'E02_01 Posture rTSA', 'Results');
 % CorrelationROMOutputFile : sortie commune de CorrelatePostureROM (H2),
 % AnalyseThoraxContribution (H1) et PostureSecondaryAnalyses (une feuille par analyse)
 CorrelationROMOutputFile = fullfile(Folder.toolbox, 'Multi', 'Results', 'Correlation_Posture_ROM.xlsx');
@@ -441,13 +438,15 @@ InclinationOutputFile    = fullfile(Folder.toolbox, 'Multi', 'Results', 'Inclina
 % AsymptomaticOutputFile : sortie de AsymptomaticComparison (épaules saines
 % controlatérales, feuilles _Asym de PostureDataFile)
 AsymptomaticOutputFile   = fullfile(Folder.toolbox, 'Multi', 'Results', 'Asymptomatic_Comparison.xlsx');
-% ArticleFigureFolder : figures de l'article (PlotArticleFigures, une par
-% fichier, PDF / SVG / PNG), dans le dossier de publication (04_Outputs,
-% depuis le 01.12.2026) ; IllustrationFolder : illustrations des mesures
-% (PlotMeasureIllustrations), dans le dossier Results de l'article
+% ArticleFigureFolder : figures de l'article (PlotArticleFigures : PNG
+% « Figure N.png » à la racine, PDF / SVG dans Sources), dans le dossier de
+% publication (04_Outputs, depuis le 01.12.2026) ; IllustrationFolder :
+% illustrations des mesures (PlotMeasureIllustrations) et fichiers Inkscape,
+% dans Sources\Illustrations du même dossier (un seul dossier depuis le
+% 10.12.2026)
 ArticleFigureFolder      = fullfile(getenv('USERPROFILE'), 'OneDrive - Université de Genève', 'PhD Hugo', ...
     '04_Outputs', '01_Publications', '01_Etude', '2026_Impact of thoracic posture rTSA', '01_Submission', 'Figures');
-IllustrationFolder       = fullfile(ArticleFolder, 'Illustrations');
+IllustrationFolder       = fullfile(ArticleFigureFolder, 'Sources', 'Illustrations');
 % CurveCheckFolder : sorties de CheckCurvesFromDatabase (QC_courbes.xlsx,
 % figures), dans Valeurs\ du projet avec les autres sorties
 CurveCheckFolder         = fullfile(ResultsFolder, 'Controle_courbes');

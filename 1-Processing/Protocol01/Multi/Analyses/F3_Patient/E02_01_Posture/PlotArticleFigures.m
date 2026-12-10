@@ -3,75 +3,77 @@
 %                University of Geneva
 % Date       :   October 2026
 % -------------------------------------------------------------------------
-% Description:   Figures de l'article posture (JSES), une figure par
-%                fichier et par tâche (flexion = ANALYTIC1, abduction =
-%                ANALYTIC2), textes en anglais sans tiret. Toutes les
-%                comparaisons portent sur l'AMPLITUDE (max moins min sur le
-%                cycle ; colonnes _ROM_ de la feuille 'Cinematique', le terme
-%                ROM n'est plus utilisé dans les figures) :
-%                  Fig2 (H1) : amplitude du thorax (flexion / extension et
-%                        inclinaison latérale, signal signé), PRE et POST
-%                        (points individuels, moyenne ± SD)
-%                  Fig3 (H1) : part du thorax dans l'amplitude HG (amplitude
-%                        du thorax / amplitude HG x 100, par patient ;
-%                        médiane et IC 95 % bootstrap), PRE et POST ;
-%                        tableau affiché dans la console (pas d'Excel)
-%                  Fig4 (H1) : amplitude du thorax x amplitude HG, PRE et POST
-%                        (composante principale de la tâche : flexion /
-%                        extension en flexion, inclinaison latérale en
-%                        abduction)
-%                  Fig5 (H1) : contribution du thorax à l'amplitude HG à
-%                        épaule égale : régression HG ~ HT + thorax flexion /
-%                        extension + thorax inclinaison latérale ; figure de
-%                        régression partielle de la composante principale,
-%                        coefficient, IC 95 % et p sur la figure ; tableau
-%                        dans la console
-%                  Fig6 (H2) : inclinaison thoracique debout PRE x amplitude
-%                        HG, un fichier PRE et un fichier POST
-%                  Fig7 (H2) : matrice posture PRE x amplitude HG (format
-%                        de la Fig. 4 de Moissenet et al., non ajusté) :
-%                        lignes = inclinaison thoracique debout et
-%                        orientation scapulothoracique au repos (protraction,
-%                        rotation médiale, bascule antérieure, début de
-%                        l'essai assis ANALYTIC2) ; colonnes = flexion et
-%                        abduction, PRE et POST ; case = pente B (°/°,
-%                        couleur) et r de Pearson ; étoiles = p ajusté de Holm
-%                        sur les 16 cases (* < 0.05, ** < 0.01) ; tableau
-%                        dans la console. Remplace les nuages SIR x HG
-%                        (09.12.2026). Sautée avec un avertissement si
-%                        Data_posture n'a pas encore les colonnes
-%                        scapulothoraciques (registre)
-%                  Fig8 (H3, 10.12.2026) : matrice posture PRE x
-%                        rythme scapulohuméral (SHR de Robert-Lachaine en
-%                        montée, moyenne de la courbe GH / ST entre 30 et 90
-%                        deg de HT, source SHR du registre), mêmes lignes et
-%                        colonnes que la Fig7 ; épaules dont la courbe va
-%                        jusqu'à 90 deg de HT dans la tâche et l'examen de la
-%                        colonne (HT_fin_montee_30_90 >= 87 deg, à une image
-%                        du cycle près ; SHR = 0 exclu) ; régression de
-%                        ln(SHR) sur la posture, case = variation du SHR en %
-%                        par degré de posture, 100 (exp(B) - 1), et r ; Holm
-%                        sur ses 16 cases, séparé de la Fig7 ; n sous chaque
-%                        colonne (09.12.2026)
-%                Format : 8.5 cm de large (une colonne), Arial 8 pt, PRE
-%                rouge et POST bleu (contraste lisible par les
-%                daltoniens) ; export PDF vectoriel, SVG (Inkscape) et PNG
-%                600 dpi. Les fichiers existants du même nom sont remplacés
-%                (jamais les *_inkscape.svg).
+% Description:   Figures de résultats de l'article posture (JSES), textes
+%                en anglais sans tiret, unités en deg comme le manuscrit,
+%                vrais signes moins. Flexion = ANALYTIC1, abduction =
+%                ANALYTIC2. Toutes les comparaisons portent sur
+%                l'AMPLITUDE (max moins min sur le cycle ; colonnes _ROM_
+%                de la feuille 'Cinematique', le terme ROM n'est plus
+%                utilisé dans les figures). Numérotation du manuscrit
+%                (10.12.2026, les Figures 1 et 2 sont les illustrations
+%                des méthodes, faites dans Inkscape) :
+%                  Figure 3 (H1) : part du thorax dans l'amplitude HG
+%                        (amplitude du thorax / amplitude HG x 100, par
+%                        patient ; médiane et IC 95 % bootstrap), PRE et
+%                        POST ; A flexion, B abduction ; tableau dans la
+%                        console (pas d'Excel)
+%                  Figure 4 (H1) : contribution du thorax à l'amplitude HG
+%                        à épaule égale : régression HG ~ HT + thorax
+%                        flexion / extension + thorax inclinaison latérale ;
+%                        régression partielle de la composante principale
+%                        de la tâche, coefficient et IC 95 % en légende
+%                        (p dans le texte) ; A flexion, B abduction ;
+%                        tableau dans la console
+%                  Figure 5 (H2) : matrice posture PRE x amplitude HG
+%                        (format de la Fig. 4 de Moissenet et al., non
+%                        ajusté) : lignes = inclinaison thoracique debout et
+%                        orientation scapulothoracique au repos
+%                        (protraction, rotation médiale, bascule antérieure,
+%                        début de l'essai assis ANALYTIC2) ; colonnes =
+%                        flexion et abduction, PRE et POST ; case = pente B
+%                        (deg/deg, couleur) et r de Pearson ; étoiles = p
+%                        ajusté de Holm sur les 16 cases (* < 0.05,
+%                        ** < 0.01) ; tableau dans la console. Sautée avec
+%                        un avertissement si Data_posture n'a pas encore les
+%                        colonnes scapulothoraciques (registre)
+%                  Figure 6 (H3) : matrice posture PRE x rythme
+%                        scapulohuméral (SHR de Robert-Lachaine en montée,
+%                        moyenne de la courbe GH / ST entre 30 et 90 deg de
+%                        HT, source SHR du registre), mêmes lignes et
+%                        colonnes que la Figure 5 ; épaules dont la courbe
+%                        va jusqu'à 90 deg de HT dans la tâche et l'examen
+%                        de la colonne (HT_fin_montee_30_90 >= 87 deg, à une
+%                        image du cycle près ; SHR = 0 exclu) ; régression
+%                        de ln(SHR) sur la posture, case = variation du SHR
+%                        en % par degré de posture, 100 (exp(B) - 1), et r ;
+%                        Holm sur ses 16 cases, séparé de la Figure 5 ; n
+%                        sous chaque colonne
+%                Hors article (dossier Sources\Other, pour les
+%                présentations) : amplitude du thorax PRE et POST,
+%                amplitude du thorax x amplitude HG, inclinaison debout PRE
+%                x amplitude HG (un fichier PRE et un fichier POST).
+%                Format : Arial 8 pt, PRE rouge et POST bleu (contraste
+%                lisible par les daltoniens), 17 cm de large pour les
+%                figures à deux panneaux. Export : « Figure N.png » à
+%                1000 dpi (minimum JSES pour les graphiques) dans
+%                OutputFolder, rendu par Inkscape à partir du SVG (600 dpi
+%                par MATLAB si Inkscape est absent), PDF vectoriel et SVG
+%                dans OutputFolder\Sources. Les fichiers existants du même
+%                nom sont remplacés (jamais les *_inkscape.svg).
 % -------------------------------------------------------------------------
 % Inputs  : DataFile      (char) chemin vers Data_posture.xlsx
 %           OutputFolder  (char) dossier des figures (créé si absent)
 % Outputs : Info          (struct array) une ligne par figure et groupe :
 %                         fichier, tâche, n, moyenne, r, p, pente
-%           Share         (struct array) part du thorax (Fig3) : médiane,
-%                         IC 95 %, Q1, Q3, % > 25 %
-%           Decomp        (struct array) décomposition (Fig5) : R², ΔR²,
-%                         coefficients, IC 95 %, p
-%           Matrix        (struct array) matrice (Fig7) : posture, tâche,
-%                         groupe, n, B, IC 95 %, r, p, p de Holm
-%           MatrixSHR     (struct array) matrice (Fig8) : posture, tâche,
-%                         groupe, n, variation du SHR en % par degré avec
-%                         IC 95 %, r, p, p de Holm
+%           Share         (struct array) part du thorax (Figure 3) :
+%                         médiane, IC 95 %, Q1, Q3, % > 25 %
+%           Decomp        (struct array) décomposition (Figure 4) : R²,
+%                         ΔR², coefficients, IC 95 %, p
+%           Matrix        (struct array) matrice (Figure 5) : posture,
+%                         tâche, groupe, n, B, IC 95 %, r, p, p de Holm
+%           MatrixSHR     (struct array) matrice (Figure 6) : posture,
+%                         tâche, groupe, n, variation du SHR en % par degré
+%                         avec IC 95 %, r, p, p de Holm
 % -------------------------------------------------------------------------
 % Dependencies : PostureUtils
 % -------------------------------------------------------------------------
@@ -83,7 +85,11 @@
 
 function [Info, Share, Decomp, Matrix, MatrixSHR] = PlotArticleFigures(DataFile, OutputFolder)
 
-if ~isfolder(OutputFolder), mkdir(OutputFolder); end
+srcFolder   = fullfile(OutputFolder, 'Sources');   % PDF et SVG des figures de l'article
+otherFolder = fullfile(srcFolder, 'Other');        % figures hors article (présentations)
+for f = {OutputFolder, srcFolder, otherFolder}
+    if ~isfolder(f{1}), mkdir(f{1}); end
+end
 U = PostureUtils;
 D = U.defs();
 
@@ -104,29 +110,38 @@ Decomp = struct('Task', {}, 'Group', {}, 'n', {}, 'R2_shoulder', {}, 'R2_shoulde
     'b_shoulder', {}, 'b_FlexExt', {}, 'b_FlexExt_CI95_low', {}, 'b_FlexExt_CI95_high', {}, 'p_FlexExt', {}, ...
     'b_Lat', {}, 'b_Lat_CI95_low', {}, 'b_Lat_CI95_high', {}, 'p_Lat', {});
 sag = cell(1, 2); lat = sag; hg = sag; ht = sag;
-hgAll = cell(numel(D.task), 2);   % amplitude HG par tâche et groupe (Fig7)
+hgAll = cell(numel(D.task), 2);   % amplitude HG par tâche et groupe (Figure 5)
+
+% Figures à deux panneaux (A flexion, B abduction)
+figShare   = newFig(S, 17, 7);
+tlShare    = tiledlayout(figShare, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+figContrib = newFig(S, 17, 7.5);
+tlContrib  = tiledlayout(figContrib, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
 for td = D.task
+    it  = find(strcmp({D.task.key}, td.key));                 % 1 = flexion (A), 2 = abduction (B)
+    nom = [upper(td.label(1)), td.label(2:end)];
     col = @(name, g) U.alignCol(K, sprintf('%s_ROM_%s%s', td.key, name, D.grpSuffix{g}), numP);
     for g = 1:2
         sag{g} = col('Thoracique', g);           % flexion / extension du thorax
         lat{g} = col('ThoraciqueLateral', g);    % inclinaison latérale du thorax
         hg{g}  = col('Humerogravitaire', g);
-        hgAll{strcmp({D.task.key}, td.key), g} = hg{g};
+        hgAll{it, g} = hg{g};
         ht{g}  = col('Humerothoracique', g);     % épaule (composante de la décomposition)
     end
     % Composante principale du thorax pour la tâche
     if strcmp(td.label, 'flexion')
-        thx = sag; thxLabel = 'Thoracic flexion and extension amplitude (°)';
+        thx = sag; thxLabel = 'Thoracic flexion and extension amplitude (deg)';
     else
-        thx = lat; thxLabel = 'Thoracic lateral tilt amplitude (°)';
+        thx = lat; thxLabel = 'Thoracic lateral tilt amplitude (deg)';
     end
-    hgLabel = sprintf('HG elevation amplitude, %s (°)', td.label);
+    hgLabel = sprintf('HG elevation amplitude, %s (deg)', td.label);
+    vars = {sag, lat}; varName = {'Flexion and extension', 'Lateral tilt'};
 
-    % ---------- Fig2 : amplitude du thorax, PRE et POST ----------
+    % ---------- Hors article : amplitude du thorax, PRE et POST ----------
     fig = newFig(S, 8.5, 7);
     ax = axes('Parent', fig); hold(ax, 'on');
     rng(1);
-    vars = {sag, lat}; varName = {'Flexion and extension', 'Lateral tilt'};
     for iv = 1:2
         for g = 1:2
             y = vars{iv}{g}; y = y(~isnan(y));
@@ -135,23 +150,24 @@ for td = D.task
                 'HandleVisibility', 'off');
             errorbar(ax, x0, mean(y), std(y), 'o', 'Color', S.col(g, :) * 0.6, 'MarkerFaceColor', S.col(g, :), ...
                 'MarkerSize', 5, 'LineWidth', 1.2, 'CapSize', 6, 'HandleVisibility', 'off');
-            Info(end + 1) = row(['Fig2_' varName{iv}], td.label, S.grp{g}, numel(y), NaN, NaN, NaN, mean(y)); %#ok<AGROW>
+            Info(end + 1) = row(['ThoracicAmplitude_' td.label], varName{iv}, td.label, S.grp{g}, numel(y), ...
+                NaN, NaN, NaN, mean(y)); %#ok<AGROW>
         end
     end
     legendGroups(ax, S);
     set(ax, 'XTick', 1:2, 'XTickLabel', varName, 'XLim', [0.4 2.6]);
     ylim(ax, [0, ax.YLim(2)]);
-    ylabel(ax, sprintf('Thoracic amplitude, %s (°)', td.label));
-    Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig2_ThoracicAmplitude_%s', td.label), Info);
+    ylabel(ax, sprintf('Thoracic amplitude, %s (deg)', td.label));
+    styleAxes(ax, S);
+    exportOther(fig, otherFolder, ['ThoracicAmplitude_' td.label]);
 
-    % ---------- Fig3 : part du thorax dans l'amplitude HG, PRE et POST ----------
+    % ---------- Figure 3 : part du thorax dans l'amplitude HG, PRE et POST ----------
     % Amplitude du thorax / amplitude HG x 100, par patient (indicatif : le
     % maximum du thorax ne tombe pas forcément au même instant que celui du
     % bras). Point = médiane, barre = IC 95 % de la médiane (bootstrap, 2000
     % tirages). Axe borné à 100 % (affichage seulement) : les rapports
     % au-delà (amplitude HG très faible) sont comptés en haut de la colonne.
-    fig = newFig(S, 8.5, 7);
-    ax = axes('Parent', fig); hold(ax, 'on');
+    ax = nexttile(tlShare, it); hold(ax, 'on');
     rng(1);
     for iv = 1:2
         for g = 1:2
@@ -174,26 +190,31 @@ for td = D.task
                 'Pct_gt25', 100 * mean(y > 25)); %#ok<AGROW>
         end
     end
-    legendGroups(ax, S);
     set(ax, 'XTick', 1:2, 'XTickLabel', varName, 'XLim', [0.4 2.6]);
     ylim(ax, [0 100]);
-    ylabel(ax, sprintf('Thoracic share of HG amplitude, %s (%%)', td.label));
-    Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig3_ThoracicShare_%s', td.label), Info);
+    if it == 1
+        legendGroups(ax, S);
+        ylabel(ax, 'Thoracic share of HG elevation amplitude (%)');
+    end
+    panelTitle(ax, S, it, nom);
+    styleAxes(ax, S);
 
-    % ---------- Fig4 : amplitude du thorax x amplitude HG ----------
+    % ---------- Hors article : amplitude du thorax x amplitude HG ----------
     fig = newFig(S, 8.5, 7.5);
     ax = axes('Parent', fig); hold(ax, 'on');
     txt = cell(1, 2);
     for g = 1:2
         [n, r, p, b] = scatterFit(ax, thx{g}, hg{g}, S.col(g, :), U);
-        txt{g} = sprintf('%s: r = %.2f, %s', S.grp{g}, r, fmtPen(p));
-        Info(end + 1) = row('Fig4', td.label, S.grp{g}, n, r, p, b, NaN); %#ok<AGROW>
+        txt{g} = signeMoins(sprintf('%s: r = %.2f, %s', S.grp{g}, r, fmtPen(p)));
+        Info(end + 1) = row(['ThoracicAmplitude_vs_HG_' td.label], 'Thoracic amplitude x HG', td.label, ...
+            S.grp{g}, n, r, p, b, NaN); %#ok<AGROW>
     end
     legendGroups(ax, S, txt);
     xlabel(ax, thxLabel); ylabel(ax, hgLabel);
-    Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig4_ThoracicAmplitude_vs_HG_%s', td.label), Info);
+    styleAxes(ax, S);
+    exportOther(fig, otherFolder, ['ThoracicAmplitude_vs_HG_' td.label]);
 
-    % ---------- Fig5 : contribution du thorax à l'amplitude HG, à épaule égale ----------
+    % ---------- Figure 4 : contribution du thorax à l'amplitude HG, à épaule égale ----------
     % Décomposition HG ~ HT (épaule) + thorax flexion / extension + thorax
     % inclinaison latérale, par groupe. Figure de régression partielle
     % (added variable plot) pour la composante principale de la tâche :
@@ -201,8 +222,7 @@ for td = D.task
     % composante ; la pente est le coefficient du thorax dans le modèle
     % complet (degrés d'élévation HG par degré de thorax, à épaule égale).
     % Tableau dans la console : R² épaule seule, R² complet, coefficients.
-    fig = newFig(S, 8.5, 7.5);
-    ax = axes('Parent', fig); hold(ax, 'on');
+    ax = nexttile(tlContrib, it); hold(ax, 'on');
     txt = cell(1, 2);
     iMain = 1 + strcmp(td.label, 'abduction');          % 1 = flexion / extension, 2 = inclinaison latérale
     for g = 1:2
@@ -222,45 +242,50 @@ for td = D.task
         scatter(ax, rx, ry, 10, S.col(g, :), 'filled', 'MarkerFaceAlpha', 0.45, 'HandleVisibility', 'off');
         xx = [min(rx) max(rx)];
         plot(ax, xx, b(iMain + 1) * xx, '-', 'Color', S.col(g, :) * 0.75, 'LineWidth', 1.5, 'HandleVisibility', 'off');
-        txt{g} = sprintf('%s: %.2f °/° [%.2f ; %.2f], %s', S.grp{g}, b(iMain + 1), lo(iMain + 1), hi(iMain + 1), ...
-            fmtPen(pb(iMain + 1)));
-        Info(end + 1) = row('Fig5', td.label, S.grp{g}, n, NaN, pb(iMain + 1), b(iMain + 1), NaN); %#ok<AGROW>
+        txt{g} = signeMoins(sprintf('%s, %.2f deg/deg [%.2f; %.2f]', S.grp{g}, b(iMain + 1), lo(iMain + 1), hi(iMain + 1)));
+        Info(end + 1) = row('Figure 4', 'Thoracic contribution', td.label, S.grp{g}, n, NaN, pb(iMain + 1), ...
+            b(iMain + 1), NaN); %#ok<AGROW>
     end
     legendGroups(ax, S, txt);
-    xlabel(ax, strrep(thxLabel, ' (°)', ', adjusted (°)'));
-    ylabel(ax, strrep(hgLabel, ' (°)', ', adjusted (°)'));
-    Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig5_ThoracicContribution_%s', td.label), Info);
+    xlabel(ax, strrep(thxLabel, ' (deg)', ', adjusted (deg)'));
+    ylabel(ax, 'HG elevation amplitude, adjusted (deg)');
+    panelTitle(ax, S, it, nom);
+    styleAxes(ax, S);
 
-    % ---------- Fig6 : inclinaison debout PRE x amplitude HG, PRE et POST ----------
+    % ---------- Hors article : inclinaison debout PRE x amplitude HG, PRE et POST ----------
     grpLabel = {'Preoperative', 'Postoperative'};
     for g = 1:2
         fig = newFig(S, 8.5, 7.5);
         ax = axes('Parent', fig); hold(ax, 'on');
         [n, r, p, b] = scatterFit(ax, stand, hg{g}, S.col(g, :), U);
-        text(ax, 0.97, 0.97, sprintf('n = %d\nr = %.2f, %s\nslope = %.2f °/°', n, r, fmtPen(p), b), ...
+        text(ax, 0.97, 0.97, signeMoins(sprintf('n = %d\nr = %.2f, %s\nslope = %.2f deg/deg', n, r, fmtPen(p), b)), ...
             'Units', 'normalized', 'HorizontalAlignment', 'right', 'VerticalAlignment', 'top', ...
             'FontName', S.font, 'FontSize', S.size);
-        Info(end + 1) = row('Fig6', td.label, S.grp{g}, n, r, p, b, NaN); %#ok<AGROW>
-        xlabel(ax, 'Preoperative standing thoracic inclination (°)');
+        nomFig = sprintf('Inclination_vs_HG_%s_%s', S.grp{g}, td.label);
+        Info(end + 1) = row(nomFig, 'Standing inclination x HG', td.label, S.grp{g}, n, r, p, b, NaN); %#ok<AGROW>
+        xlabel(ax, 'Preoperative standing thoracic inclination (deg)');
         ylabel(ax, sprintf('%s %s', grpLabel{g}, hgLabel));
-        Info = saveFig(fig, ax, S, OutputFolder, sprintf('Fig6_Inclination_vs_HG_%s_%s', S.grp{g}, td.label), Info);
+        styleAxes(ax, S);
+        exportOther(fig, otherFolder, nomFig);
     end
 end
+exportArticle(figShare, OutputFolder, srcFolder, 'Figure 3');
+exportArticle(figContrib, OutputFolder, srcFolder, 'Figure 4');
 
-% ---------- Fig7 : matrice posture PRE x amplitude HG ----------
+% ---------- Figure 5 : matrice posture PRE x amplitude HG ----------
 % Régression linéaire simple (non ajustée) de l'amplitude HG sur chaque
-% mesure de posture PRE : pente B (°/°) avec IC 95 %, r de Pearson, p ;
+% mesure de posture PRE : pente B (deg/deg) avec IC 95 %, r de Pearson, p ;
 % Holm sur les 16 cases (4 postures x flexion, abduction x PRE, POST).
 % Échantillon commun : épaules avec les 4 postures et l'amplitude HG de la
 % colonne.
 stCol = {'Inclinaison_thoracique_Pre_Calibration3', 'Protraction_scapulaire_Pre', ...
          'Rotation_mediale_scapulaire_Pre', 'Bascule_anterieure_scapulaire_Pre'};
-stLabel = {'Thoracic inclination', 'Protraction', 'Medial rotation', 'Anterior tilt'};
+stLabel = {'Standing thoracic inclination', 'Protraction', 'Medial rotation', 'Anterior tilt'};
 Matrix = struct('Posture', {}, 'Task', {}, 'Group', {}, 'n', {}, 'B', {}, 'B_CI95_low', {}, ...
     'B_CI95_high', {}, 'r', {}, 'p', {}, 'p_Holm', {});
 manque = stCol(~cellfun(@(c) U.hasCol(P, c), stCol));
 if ~isempty(manque)
-    warning('PlotArticleFigures:matrice', ['Fig7 non tracée : colonnes absentes de Data_posture (%s). ', ...
+    warning('PlotArticleFigures:matrice', ['Figure 5 non tracée : colonnes absentes de Data_posture (%s). ', ...
         'Ajouter l''orientation scapulothoracique au registre puis regénérer Data_posture.'], strjoin(manque, ', '));
 else
     X = cell2mat(cellfun(@(c) U.getCol(P, c), stCol(:), 'UniformOutput', false));   % 4 x n
@@ -276,19 +301,18 @@ else
             Matrix(end + 1) = struct('Posture', stLabel{k}, 'Task', D.task(colTask(c)).label, ...
                 'Group', S.grp{colGrp(c)}, 'n', nnz(v), 'B', b, 'B_CI95_low', lo, 'B_CI95_high', hi, ...
                 'r', r, 'p', p, 'p_Holm', NaN); %#ok<AGROW>
-            Info(end + 1) = row(['Fig7_' stLabel{k}], D.task(colTask(c)).label, S.grp{colGrp(c)}, ...
+            Info(end + 1) = row('Figure 5', stLabel{k}, D.task(colTask(c)).label, S.grp{colGrp(c)}, ...
                 nnz(v), r, p, b, NaN); %#ok<AGROW>
         end
     end
     Ph = U.holm(Pv);
     for q = 1:numel(Matrix), Matrix(q).p_Holm = Ph(q); end   % Matrix dans l'ordre colonne par colonne, comme Ph(:)
     fig = plotMatrix(S, B, R, Ph, stLabel, struct('title', 'HG elevation amplitude', ...
-        'cbLabel', 'Regression coefficient B (°/°)', 'fmt', 'B = %.1f%s', 'n', []));
-    exportFig(fig, OutputFolder, 'Fig7_Posture_matrix');
-    for k = find(cellfun(@isempty, {Info.File})), Info(k).File = 'Fig7_Posture_matrix'; end
+        'cbLabel', 'Regression coefficient B (deg/deg)', 'fmt', 'B = %.1f%s', 'n', []));
+    exportArticle(fig, OutputFolder, srcFolder, 'Figure 5');
 end
 
-% ---- Fig8 (H3) : posture PRE x rythme scapulohuméral
+% ---- Figure 6 (H3) : posture PRE x rythme scapulohuméral
 % SHR de Robert-Lachaine en montée (source SHR du registre). Échantillon de
 % chaque colonne : courbe allant jusqu'à 90 deg de HT dans la tâche et
 % l'examen (dernier angle de la courbe >= SHRFinMin : la courbe s'arrête à
@@ -309,7 +333,7 @@ for td = D.task
 end
 manque = [stCol(~cellfun(@(c) U.hasCol(P, c), stCol)), shrCols(~cellfun(@(c) U.hasCol(K, c), shrCols))];
 if ~isempty(manque)
-    warning('PlotArticleFigures:matriceSHR', ['Fig8 non tracée : colonnes absentes de Data_posture (%s). ', ...
+    warning('PlotArticleFigures:matriceSHR', ['Figure 6 non tracée : colonnes absentes de Data_posture (%s). ', ...
         'Ajouter le SHR (source SHR) au fichier du registre puis regénérer Data_posture.'], strjoin(manque, ', '));
 else
     X = cell2mat(cellfun(@(c) U.getCol(P, c), stCol(:), 'UniformOutput', false));   % 4 x n
@@ -328,15 +352,14 @@ else
             MatrixSHR(end + 1) = struct('Posture', stLabel{k}, 'Task', td.label, 'Group', S.grp{g}, ...
                 'n', nnz(v), 'Change_pct', B(k, c), 'Change_pct_CI95_low', 100 * (exp(lo) - 1), ...
                 'Change_pct_CI95_high', 100 * (exp(hi) - 1), 'r', r, 'p', p, 'p_Holm', NaN); %#ok<AGROW>
-            Info(end + 1) = row(['Fig8_' stLabel{k}], td.label, S.grp{g}, nnz(v), r, p, B(k, c), NaN); %#ok<AGROW>
+            Info(end + 1) = row('Figure 6', stLabel{k}, td.label, S.grp{g}, nnz(v), r, p, B(k, c), NaN); %#ok<AGROW>
         end
     end
     Ph = U.holm(Pv);
     for q = 1:numel(MatrixSHR), MatrixSHR(q).p_Holm = Ph(q); end
     fig = plotMatrix(S, B, R, Ph, stLabel, struct('title', 'Scapulohumeral rhythm during arm raising', ...
         'cbLabel', 'Change in SHR per degree (%)', 'fmt', '%+.1f %%%s', 'n', nCol));
-    exportFig(fig, OutputFolder, 'Fig8_Posture_SHR_matrix');
-    for k = find(cellfun(@isempty, {Info.File})), Info(k).File = 'Fig8_Posture_SHR_matrix'; end
+    exportArticle(fig, OutputFolder, srcFolder, 'Figure 6');
 end
 disp(['Figures de l''article écrites dans : ', OutputFolder]);
 fprintf('\nPart du thorax dans l''amplitude HG (%%, médiane, IC 95 %% bootstrap, Q1, Q3, %% > 25 %%) :\n');
@@ -345,12 +368,12 @@ fprintf(['\nDécomposition de l''amplitude HG : HG ~ épaule (HT) + thorax flexi
          'inclinaison latérale (coefficients en degrés HG par degré, IC 95 %%) :\n']);
 disp(struct2table(Decomp));
 if ~isempty(Matrix)
-    fprintf(['\nMatrice posture PRE x amplitude HG (Fig7) : pente B (°/°, IC 95 %%), r de Pearson, p, ', ...
+    fprintf(['\nMatrice posture PRE x amplitude HG (Figure 5) : pente B (deg/deg, IC 95 %%), r de Pearson, p, ', ...
              'p ajusté de Holm sur les 16 cases :\n']);
     disp(struct2table(Matrix));
 end
 if ~isempty(MatrixSHR)
-    fprintf(['\nMatrice posture PRE x SHR en montée (Fig8, courbe jusqu''à 90 deg de HT) : variation du SHR ', ...
+    fprintf(['\nMatrice posture PRE x SHR en montée (Figure 6, courbe jusqu''à 90 deg de HT) : variation du SHR ', ...
              '(%% par degré, IC 95 %%), r de Pearson sur ln(SHR), p, p ajusté de Holm sur les 16 cases :\n']);
     disp(struct2table(MatrixSHR));
 end
@@ -380,19 +403,21 @@ end
 end
 
 % Légende PRE / POST (marqueurs pleins), libellés optionnels
-function legendGroups(ax, S, labels, keepOthers)
+function legendGroups(ax, S, labels)
 if nargin < 3 || isempty(labels), labels = S.grp; end
-if nargin < 4, keepOthers = false; end
 h = gobjects(1, 2);
 for g = 1:2
     h(g) = plot(ax, NaN, NaN, 'o', 'MarkerFaceColor', S.col(g, :), 'MarkerEdgeColor', 'none', ...
         'MarkerSize', 5, 'DisplayName', labels{g});
 end
-if keepOthers
-    legend(ax, 'Location', 'best', 'Box', 'off');
-else
-    legend(ax, h, 'Location', 'best', 'Box', 'off');
+legend(ax, h, 'Location', 'best', 'Box', 'off');
 end
+
+% Titre du panneau aligné à gauche : lettre (A, B) en gras puis la tâche
+function panelTitle(ax, S, it, nom)
+title(ax, sprintf('\\bf%s\\rm   %s', char('A' + it - 1), nom), 'FontWeight', 'normal', ...
+    'FontSize', S.size + 1, 'Interpreter', 'tex');
+ax.TitleHorizontalAlignment = 'left';
 end
 
 % p sans tiret, format JSES (p exact, sinon p < 0.001)
@@ -403,8 +428,13 @@ else, s = sprintf('p = %.3f', p);
 end
 end
 
-function r = row(figName, task, grp, n, rr, p, b, m)
-r = struct('File', '', 'Figure', figName, 'Task', task, 'Group', grp, 'n', n, 'Mean', m, 'r', rr, 'p', p, 'Slope', b);
+% Vrai signe moins (U+2212) à la place du trait d'union
+function s = signeMoins(s)
+s = strrep(s, '-', char(8722));
+end
+
+function r = row(file, figName, task, grp, n, rr, p, b, m)
+r = struct('File', file, 'Figure', figName, 'Task', task, 'Group', grp, 'n', n, 'Mean', m, 'r', rr, 'p', p, 'Slope', b);
 end
 
 % Quartiles Q1 / Q3 (interpolation linéaire, sans Statistics Toolbox)
@@ -416,17 +446,49 @@ if n == 1, q = [v v]; return; end
 q = interp1(1:n, v, 1 + [0.25 0.75] * (n - 1));
 end
 
-% Mise en forme commune puis export PDF (vectoriel), SVG et PNG 600 dpi
-function Info = saveFig(fig, ax, S, folder, name, Info)
+% Mise en forme commune des axes, graduations figées avec un vrai signe
+% moins (à appeler une fois les limites définitives)
+function styleAxes(ax, S)
 set(ax, 'Box', 'off', 'TickDir', 'out', 'LineWidth', 0.75, 'FontName', S.font, 'FontSize', S.size, ...
     'Color', 'w', 'XColor', 'k', 'YColor', 'k');
 grid(ax, 'off');
-exportFig(fig, folder, name);
-for k = find(cellfun(@isempty, {Info.File})), Info(k).File = name; end
+for d = 'XY'
+    if strcmp(ax.([d 'TickLabelMode']), 'auto') && isnumeric(ax.([d 'Tick']))
+        ax.([d 'TickLabel']) = signeMoins(ax.([d 'TickLabel']));
+    end
+end
 end
 
-% Export PDF (vectoriel), SVG et PNG 600 dpi, puis fermeture
-function exportFig(fig, folder, name)
+% Figure de l'article : PDF vectoriel et SVG dans Sources, PNG 1000 dpi
+% dans le dossier des figures, puis fermeture. Le PNG est rendu par
+% Inkscape à partir du SVG : au-delà d'environ 4096 pixels de large
+% (17 cm à 1000 dpi), le rendu PNG de MATLAB efface des morceaux de texte
+% (constaté sous R2026a, exportgraphics comme print). Sans Inkscape,
+% PNG 600 dpi de MATLAB, avec un avertissement.
+function exportArticle(fig, folder, srcFolder, name)
+exportgraphics(fig, fullfile(srcFolder, [name '.pdf']), 'ContentType', 'vector');
+svg = fullfile(srcFolder, [name '.svg']);
+print(fig, svg, '-dsvg');
+png = fullfile(folder, [name '.png']);
+if isfile(png), delete(png); end
+ink = fullfile(getenv('ProgramFiles'), 'Inkscape', 'bin', 'inkscape.exe');
+ok = false;
+if isfile(ink)
+    cmd = sprintf(['"%s" "%s" --export-type=png --export-dpi=1000 --export-background=white ', ...
+        '--export-background-opacity=1 --export-png-color-mode=RGB_8 --export-area-drawing ', ...
+        '--export-filename="%s"'], ink, svg, png);
+    [st, ~] = system(cmd);
+    ok = st == 0 && isfile(png);
+end
+if ~ok
+    warning('PlotArticleFigures:png', 'Inkscape introuvable ou en échec : %s.png exporté à 600 dpi par MATLAB.', name);
+    exportgraphics(fig, png, 'Resolution', 600);
+end
+close(fig);
+end
+
+% Figure hors article : PDF (vectoriel), SVG et PNG 600 dpi, puis fermeture
+function exportOther(fig, folder, name)
 base = fullfile(folder, name);
 exportgraphics(fig, [base '.pdf'], 'ContentType', 'vector');
 exportgraphics(fig, [base '.png'], 'Resolution', 600);
@@ -434,25 +496,36 @@ print(fig, [base '.svg'], '-dsvg');
 close(fig);
 end
 
-% Matrice 4 x 4 (Fig7, Fig8) : couleur = B (échelle symétrique, bleu-vert
-% négatif, rouge positif), texte = B (format O.fmt, étoiles de Holm) et r ;
-% séparations blanches entre thorax / scapula et PRE / POST. O.title : titre
-% des colonnes, O.cbLabel : légende de l'échelle, O.n : n sous chaque
-% colonne (vide = pas affiché)
+% Matrice 4 x 4 (Figures 5 et 6) : couleur = B (échelle symétrique,
+% bleu-vert négatif, rouge positif), texte = B (format O.fmt, étoiles de
+% Holm) et r ; séparations blanches entre thorax / scapula et PRE / POST.
+% O.title : titre des colonnes, O.cbLabel : légende de l'échelle, O.n : n
+% sous chaque colonne (vide = pas affiché)
 function fig = plotMatrix(S, B, R, Ph, rowLabel, O)
-fig = newFig(S, 14, 8.2);
-ax = axes(fig, 'Units', 'centimeters', 'Position', [3.3 1.9 8.2 5.9]);
+fig = newFig(S, 14.5, 8.2);
+ax = axes(fig, 'Units', 'centimeters', 'Position', [3.8 1.9 8.2 5.9]);
 L = ceil(max(abs(B(:))) * 10) / 10;
 t = linspace(0, 1, 128)'; teal = [0.13 0.60 0.65]; red = [0.90 0.30 0.30];
-imagesc(ax, B); colormap(ax, [teal + (1 - teal) .* t; 1 - (1 - red) .* t(2:end)]); clim(ax, [-L L]);
+cmap = [teal + (1 - teal) .* t; 1 - (1 - red) .* t(2:end)];
+colormap(ax, cmap); clim(ax, [-L L]);
 hold(ax, 'on');
+% Cases dessinées en surfaces vectorielles (pas d'image incrustée dans le
+% PDF et le SVG), couleur prise dans l'échelle comme le ferait imagesc
+m = size(cmap, 1);
+for c = 1:size(B, 2)
+    for k = 1:size(B, 1)
+        rgb = cmap(min(m, max(1, floor((B(k, c) + L) / (2 * L) * m) + 1)), :);
+        patch(ax, c + [-0.5 0.5 0.5 -0.5], k + [-0.5 -0.5 0.5 0.5], rgb, 'EdgeColor', rgb, 'LineWidth', 0.5);
+    end
+end
+set(ax, 'YDir', 'reverse', 'XLim', [0.5 4.5], 'YLim', [0.5 4.5]);
 for c = 1:size(B, 2)
     for k = 1:size(B, 1)
         st = ''; if Ph(k, c) < 0.01, st = '**'; elseif Ph(k, c) < 0.05, st = '*'; end
         tc = [0.15 0.15 0.15]; if abs(B(k, c)) / L > 0.65, tc = [1 1 1]; end
-        text(ax, c, k - 0.15, sprintf(O.fmt, B(k, c), st), 'HorizontalAlignment', 'center', ...
+        text(ax, c, k - 0.15, signeMoins(sprintf(O.fmt, B(k, c), st)), 'HorizontalAlignment', 'center', ...
             'FontWeight', 'bold', 'Color', tc, 'FontSize', S.size);
-        text(ax, c, k + 0.2, sprintf('r = %.2f', R(k, c)), 'HorizontalAlignment', 'center', ...
+        text(ax, c, k + 0.2, signeMoins(sprintf('r = %.2f', R(k, c))), 'HorizontalAlignment', 'center', ...
             'Color', tc, 'FontSize', S.size - 1);
     end
 end
@@ -463,15 +536,16 @@ for c = 1:numel(O.n)   % n sous l'étiquette de chaque colonne
     text(ax, c, 4.95, sprintf('n = %d', O.n(c)), 'HorizontalAlignment', 'center', ...
         'Color', [0.35 0.35 0.35], 'FontSize', S.size - 1);
 end
+rowLabel = strrep(rowLabel, 'Standing thoracic inclination', 'Standing inclination');   % groupe « Thoracic » à gauche
 set(ax, 'XTick', 1:4, 'XTickLabel', xl, ...
     'YTick', 1:4, 'YTickLabel', rowLabel, 'TickLength', [0 0], 'Box', 'off', 'Layer', 'bottom', ...
     'XColor', [0.15 0.15 0.15], 'YColor', [0.15 0.15 0.15], 'FontName', S.font, 'FontSize', S.size);
 text(ax, 1.5, 5.0 + 0.25 * ~isempty(O.n), 'Preoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 text(ax, 3.5, 5.0 + 0.25 * ~isempty(O.n), 'Postoperative', 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
 text(ax, 2.5, 5.35 + 0.25 * ~isempty(O.n), O.title, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-text(ax, -0.95, 1, 'Thoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-text(ax, -0.95, 3, 'Scapulothoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-cb = colorbar(ax, 'Units', 'centimeters', 'Position', [12.1 1.9 0.3 5.9]);
+text(ax, -1.05, 1, 'Thoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+text(ax, -1.05, 3, 'Scapulothoracic', 'Rotation', 90, 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+cb = colorbar(ax, 'Units', 'centimeters', 'Position', [12.6 1.9 0.3 5.9]);
 cb.Label.String = O.cbLabel;
-cb.Ticks = [-L -L/2 0 L/2 L]; cb.TickLabels = compose('%.1f', cb.Ticks); cb.Box = 'off';
+cb.Ticks = [-L -L/2 0 L/2 L]; cb.TickLabels = signeMoins(compose('%.1f', cb.Ticks)); cb.Box = 'off';
 end
