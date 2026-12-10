@@ -41,7 +41,7 @@
 %                        (09.12.2026). Sautée avec un avertissement si
 %                        Data_posture n'a pas encore les colonnes
 %                        scapulothoraciques (registre)
-%                  Fig8 (H2, analyse secondaire) : matrice posture PRE x
+%                  Fig8 (H3, 10.12.2026) : matrice posture PRE x
 %                        rythme scapulohuméral (SHR de Robert-Lachaine en
 %                        montée, moyenne de la courbe GH / ST entre 30 et 90
 %                        deg de HT, source SHR du registre), mêmes lignes et
@@ -288,7 +288,7 @@ else
     for k = find(cellfun(@isempty, {Info.File})), Info(k).File = 'Fig7_Posture_matrix'; end
 end
 
-% ---- Fig8 (H2, analyse secondaire) : posture PRE x rythme scapulohuméral
+% ---- Fig8 (H3) : posture PRE x rythme scapulohuméral
 % SHR de Robert-Lachaine en montée (source SHR du registre). Échantillon de
 % chaque colonne : courbe allant jusqu'à 90 deg de HT dans la tâche et
 % l'examen (dernier angle de la courbe >= SHRFinMin : la courbe s'arrête à

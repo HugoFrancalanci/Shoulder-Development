@@ -62,6 +62,10 @@ IllustrationInfo = PlotMeasureIllustrations(Folder, PatientSelection, DataFolder
 % comparaisons sur l'amplitude (max moins min)
 [ArticleFigures, ThoracicShare, ThoracicDecomp, PostureMatrix, PostureMatrixSHR] = PlotArticleFigures(PostureDataFile, ArticleFigureFolder);
 
+%% Vérification des régressions de l'article (résidus, erreurs types HC3)
+% Mêmes échantillons que les figures ; Table S2 du matériel supplémentaire
+RegressionChecks = CheckRegressionAssumptions(PostureDataFile);
+
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()
 % Chemin de Protocol01/ (5 niveaux au-dessus de ce script :
