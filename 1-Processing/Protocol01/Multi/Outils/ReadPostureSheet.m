@@ -40,6 +40,11 @@
 %                               Inclination_deg_ASYM, TXflex_<S>_ASYM), séance
 %                               PRE ou POST où elle a des valeurs ; Cote = côté
 %                               opposé à l'épaule opérée
+%                  Patient      Âge pré, Genre pré (1 femme, 0 homme), IMC
+%                               pré -> Age_Pre, Femme, IMC_Pre ; EVA
+%                               Analytical 1 et 2 pré / post ->
+%                               EVA_<tâche>_<Pre|Post> (feuille propre au
+%                               fichier du registre, sans ancien format)
 %                  Cote_retenu  Numéro et côté de l'épaule opérée (L / R)
 %                Lignes : épaules « Dans la cohorte » pour les feuilles de
 %                l'épaule opérée ; épaules avec des valeurs de l'épaule saine
@@ -163,6 +168,20 @@ switch sheet
             t = q(1); k = q(3); s = q(4);
             T = ajouteAsym(T, A, lig, sess, sprintf('%s_%s_%s_Asym', taches{t}, THX{k, 1}, THX{k, 2}{s}), ...
                 sprintf('%s_%s_ASYM_%s', THX{k, 1}, THX{k, 2}{s}, upper(taches{t})));
+        end
+    case 'Patient'
+        % Covariables des modèles ajustés (AdjustedPostureModels, 15.12.2026) :
+        % âge, genre et IMC de la séance PRE (domaine Patient du registre) et
+        % douleur EVA de chaque tâche ANALYTIC en PRE et en POST
+        T = ajoute(T, A, lig, 'Age_Pre', {'Âge pré'});
+        T = ajoute(T, A, lig, 'Femme', {'Genre pré'});
+        T = ajoute(T, A, lig, 'IMC_Pre', {'IMC pré'});
+        nomExamen = {'pré', 'post'};
+        for t = 1:2
+            for c = 1:2
+                T = ajoute(T, A, lig, sprintf('EVA_%s_%s', taches{t}, conds{c}), ...
+                    {sprintf('EVA Analytical %d %s', t, nomExamen{c})});
+            end
         end
     case 'Cote_retenu'
         T.Side = cellfun(@(c) ternaire(strcmp(c, 'G'), 'L', 'R'), A.cote(lig), 'UniformOutput', false);

@@ -66,6 +66,11 @@ IllustrationInfo = PlotMeasureIllustrations(Folder, PatientSelection, DataFolder
 % Mêmes échantillons que les figures ; Table S2 du matériel supplémentaire
 RegressionChecks = CheckRegressionAssumptions(PostureDataFile);
 
+%% Modèles ajustés de H2 (âge, genre, IMC, douleur, amplitude HG PRE)
+% Analyse de sensibilité de la Figure 5, modèles M0 à M3 comme Moissenet
+% (2026) ; Table S3 du matériel supplémentaire
+AdjustedModels = AdjustedPostureModels(PostureDataFile);
+
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()
 % Chemin de Protocol01/ (5 niveaux au-dessus de ce script :
