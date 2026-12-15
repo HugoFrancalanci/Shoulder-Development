@@ -6,12 +6,16 @@
 % Description:   Analyse de sensibilité de H2 et H3 : régressions
 %                linéaires multiples de l'amplitude HG (H2, Figure 5) et
 %                du ln(SHR) (H3, Figure 6) sur chaque posture PRE,
-%                ajustées comme l'article de F. Moissenet (2026) :
+%                ajustées comme l'article de F. Moissenet (2026), modèles
+%                emboîtés (ordre revu le 15.12.2026 à la demande de
+%                F. Moissenet : l'ajustement propre au POST vient en
+%                dernier pour que M1 et M2 soient emboîtés en PRE aussi) :
 %                  M0  posture seule (Figure 5)
-%                  M1  + amplitude HG PRE de la même tâche (colonnes POST
-%                      seulement : en PRE c'est la variable expliquée de H2)
-%                  M2  M1 + âge, genre, IMC (séance PRE)
-%                  M3  M2 + douleur PRE de la tâche (EVA)
+%                  M1  M0 + âge, genre, IMC (séance PRE)
+%                  M2  M1 + douleur PRE de la tâche (EVA)
+%                  M3  M2 + amplitude HG PRE de la même tâche (colonnes
+%                      POST seulement : en PRE c'est la variable expliquée
+%                      de H2)
 %                Mêmes postures et mêmes colonnes que la Figure 5 (4 postures
 %                x flexion, abduction x PRE, POST). Échantillon commun à M0
 %                à M3 dans chaque colonne : épaules avec les 4 postures,
@@ -20,15 +24,15 @@
 %                Pour la posture : B (deg/deg) avec IC 95 %, r de Pearson
 %                (M0) ou r partiel (M1 à M3, t / racine(t² + ddl)), p et p
 %                de Holm sur les associations de chaque modèle (16, 8 pour
-%                M1), comme la Figure 5. Contrôle dans la console : p de
+%                M3), comme la Figure 5. Contrôle dans la console : p de
 %                Holm avec erreurs types HC3 (conclusions modifiées).
 %                H3 (15.12.2026) : mêmes épaules que la Figure 6 (courbe
 %                de SHR jusqu'à 90 deg de HT, SHR > 0) avec les
-%                covariables, mêmes modèles M0 à M3 que H2 (M1 = amplitude
+%                covariables, mêmes modèles M0 à M3 que H2 (M3 = amplitude
 %                HG PRE et non SHR PRE, disponible chez 48 et 43 épaules
 %                POST seulement) ; B exprimé en % de variation du SHR par
 %                degré, 100 (exp(B) - 1), avec IC 95 % ; Holm sur les
-%                associations de chaque modèle (16, 8 pour M1).
+%                associations de chaque modèle (16, 8 pour M3).
 %                Tableaux dans la console (Tables S3 et S4 du matériel
 %                supplémentaire) ; figures tracées par PlotArticleFigures
 %                (Figures 5 et 6, une matrice par modèle).
@@ -75,7 +79,7 @@ for c = 1:4
     [covars, ok] = modelCovars(g, hgPre, socio, eva);
     v = ~isnan(y) & all(~isnan(X), 1) & ok;
     for m = 1:4
-        if m == 2 && g == 1, continue; end   % M1 sans objet en PRE
+        if m == 4 && g == 1, continue; end   % M3 sans objet en PRE
         for k = 1:4
             r = fitPosture(y(v)', [X(k, v)', covars{m}(v, :)]);
             rows(end + 1, :) = {modeles{m}, stLabel{k}, td.label, grp{g}, r.n, r.b, r.lo, r.hi, ...
@@ -85,8 +89,8 @@ for c = 1:4
 end
 Adj = holmTable(rows, {'Model', 'Posture', 'Task', 'Group', 'n', 'B', 'B_CI95_low', 'B_CI95_high', ...
     'r', 'p', 'p_Holm', 'p_Holm_HC3'}, U);
-fprintf(['\nModèles ajustés de H2 (amplitude HG ~ posture PRE ; M1 + amplitude HG PRE, M2 + âge, genre, IMC, ', ...
-         'M3 + douleur PRE de la tâche) : B (deg/deg, IC 95 %%), r de Pearson (M0) ou partiel, p de Holm par modèle :\n']);
+fprintf(['\nModèles ajustés de H2 (amplitude HG ~ posture PRE ; M1 + âge, genre, IMC, M2 + douleur PRE de la ', ...
+         'tâche, M3 + amplitude HG PRE) : B (deg/deg, IC 95 %%), r de Pearson (M0) ou partiel, p de Holm par modèle :\n']);
 disp(Adj);
 change = (Adj.p_Holm < 0.05) ~= (Adj.p_Holm_HC3 < 0.05);
 fprintf('Conclusions de Holm modifiées par HC3 : %d sur %d associations\n', nnz(change), height(Adj));
@@ -119,7 +123,7 @@ for c = 1:4
     v = fin >= SHRFinMin & shr > 0 & all(~isnan(X), 1) & ok;
     y = log(shr(v))';
     for m = 1:4
-        if m == 2 && g == 1, continue; end   % M1 en POST seulement, comme H2
+        if m == 4 && g == 1, continue; end   % M3 en POST seulement, comme H2
         for k = 1:4
             r = fitPosture(y, [X(k, v)', covars{m}(v, :)]);
             rows(end + 1, :) = {modeles{m}, stLabel{k}, td.label, grp{g}, r.n, pct(r.b), ...
@@ -129,8 +133,8 @@ for c = 1:4
 end
 AdjSHR = holmTable(rows, {'Model', 'Posture', 'Task', 'Group', 'n', 'Change_pct', 'Change_pct_CI95_low', ...
     'Change_pct_CI95_high', 'r', 'p', 'p_Holm', 'p_Holm_HC3'}, U);
-fprintf(['\nModèles ajustés de H3 (ln(SHR) ~ posture PRE ; M1 + amplitude HG PRE, M2 + âge, genre, IMC, ', ...
-         'M3 + douleur PRE de la tâche) : ', ...
+fprintf(['\nModèles ajustés de H3 (ln(SHR) ~ posture PRE ; M1 + âge, genre, IMC, M2 + douleur PRE de la ', ...
+         'tâche, M3 + amplitude HG PRE) : ', ...
          'variation du SHR (%% par degré, IC 95 %%), r de Pearson (M0) ou partiel, p de Holm par modèle :\n']);
 disp(AdjSHR);
 change = (AdjSHR.p_Holm < 0.05) ~= (AdjSHR.p_Holm_HC3 < 0.05);
@@ -139,13 +143,13 @@ end
 
 % =========================================================================
 % Covariables de M0 à M3 (colonnes), cumulées comme chez Moissenet : M1 +
-% amplitude HG PRE de la même tâche (colonnes POST seulement, g = 2), M2 +
-% âge, genre, IMC, M3 + douleur PRE de la tâche ; ok = épaules ayant toutes
-% ces covariables
+% âge, genre, IMC, M2 + douleur PRE de la tâche, M3 + amplitude HG PRE de
+% la même tâche (colonnes POST seulement, g = 2 ; sans objet en PRE) ; ok =
+% épaules ayant toutes ces covariables
 function [covars, ok] = modelCovars(g, hgPre, socio, eva)
 n = numel(hgPre);
-if g == 2, base = hgPre(:); else, base = zeros(n, 0); end
-covars = {zeros(n, 0), base, [base, socio'], [base, socio', eva(:)]};
+if g == 2, pre = hgPre(:); else, pre = zeros(n, 0); end
+covars = {zeros(n, 0), socio', [socio', eva(:)], [socio', eva(:), pre]};
 ok = all(~isnan([socio; eva]), 1) & (g == 1 | ~isnan(hgPre));
 end
 

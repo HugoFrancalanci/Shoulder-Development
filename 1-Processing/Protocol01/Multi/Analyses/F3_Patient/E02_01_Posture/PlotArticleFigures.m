@@ -33,9 +33,9 @@
 %                  Figure 5 (H2) : matrices posture PRE x amplitude HG
 %                        des modèles M0 à M3 de AdjustedPostureModels, en
 %                        2 x 2 (format de la Fig. 4 de Moissenet et al.,
-%                        15.12.2026) : M0 non ajusté, M1 + amplitude HG PRE
-%                        de la même tâche (POST seulement, NA en PRE), M2 +
-%                        âge, genre, IMC, M3 + douleur PRE de la tâche ;
+%                        15.12.2026) : M0 non ajusté, M1 + âge, genre, IMC,
+%                        M2 + douleur PRE de la tâche, M3 + amplitude HG PRE
+%                        de la même tâche (POST seulement, NA en PRE) ;
 %                        lignes = inclinaison thoracique debout et
 %                        orientation scapulothoracique au repos
 %                        (protraction, rotation médiale, bascule antérieure,
@@ -43,7 +43,7 @@
 %                        flexion et abduction, PRE et POST ; case = pente B
 %                        (deg/deg, couleur, échelle commune) et r de Pearson
 %                        (M0) ou partiel ; étoiles = p de Holm sur les
-%                        associations de chaque modèle (16, 8 pour M1 ;
+%                        associations de chaque modèle (16, 8 pour M3 ;
 %                        * < 0.05, ** < 0.01) ; tableau dans la console.
 %                        Sautée avec un avertissement si Data_posture n'a
 %                        pas encore les colonnes scapulothoraciques
@@ -52,7 +52,7 @@
 %                        scapulohuméral (SHR de Robert-Lachaine en montée,
 %                        moyenne de la courbe GH / ST entre 30 et 90 deg de
 %                        HT, source SHR du registre) des modèles M0 à M3
-%                        de AdjustedPostureModels, comme la Figure 5 (M1 =
+%                        de AdjustedPostureModels, comme la Figure 5 (M3 =
 %                        amplitude HG PRE, POST seulement, 15.12.2026) ;
 %                        mêmes lignes et colonnes ; épaules
 %                        dont la courbe va jusqu'à 90 deg de HT dans la
@@ -62,7 +62,7 @@
 %                        ln(SHR) sur la posture, case = variation du SHR en
 %                        % par degré de posture, 100 (exp(B) - 1), et r de
 %                        Pearson (M0) ou partiel ; Holm sur les
-%                        associations de chaque modèle (16, 8 pour M1),
+%                        associations de chaque modèle (16, 8 pour M3),
 %                        séparé de la Figure 5 ; n sous chaque colonne
 %                Hors article (dossier Sources\Other, pour les
 %                présentations) : amplitude du thorax PRE et POST,
@@ -376,9 +376,9 @@ exportArticle(figPaired, OutputFolder, srcFolder, 'Figure 3');
 % ---------- Figures 5 et 6 : matrices posture PRE x amplitude HG et SHR ----------
 % Format de la Fig. 4 de Moissenet et al. (15.12.2026) : une matrice par
 % modèle de AdjustedPostureModels. Figure 5 (H2, amplitude HG) : M0 non
-% ajusté (régression simple), M1 + amplitude HG PRE de la même tâche
-% (colonnes POST seulement, NA en PRE), M2 + âge, genre, IMC, M3 + douleur
-% PRE de la tâche. Figure 6 (H3, ln(SHR) sur les épaules dont la courbe va
+% ajusté (régression simple), M1 + âge, genre, IMC, M2 + douleur PRE de la
+% tâche, M3 + amplitude HG PRE de la même tâche (colonnes POST seulement, NA
+% en PRE). Figure 6 (H3, ln(SHR) sur les épaules dont la courbe va
 % jusqu'à 90 deg de HT, voir AdjustedPostureModels) : mêmes modèles. Case =
 % pente B (deg/deg) ou variation du SHR (% par degré), couleur sur une
 % échelle commune aux matrices de la figure, et r de Pearson (M0) ou
@@ -403,7 +403,7 @@ if ~isempty(Matrix)
             Matrix.r(q), Matrix.p(q), Matrix.B(q), NaN); %#ok<AGROW>
     end
     fig = plotMatrixGrid(S, B, R, Ph, stLabel, struct('models', {{'M0', 'M1', 'M2', 'M3'}}, 'slots', 1:4, ...
-        'titles', {{'Unadjusted', 'M0 + preoperative HG amplitude', 'M1 + age, sex, BMI', 'M2 + preoperative pain'}}, ...
+        'titles', {{'Unadjusted', 'M0 + age, sex, BMI', 'M1 + preoperative pain', 'M2 + preoperative HG amplitude'}}, ...
         'title', 'HG elevation amplitude', 'cbLabel', 'Regression coefficient B (deg/deg)', 'fmt', 'B = %.1f%s', 'n', []));
     exportArticle(fig, OutputFolder, srcFolder, 'Figure 5');
 end
@@ -414,7 +414,7 @@ if ~isempty(MatrixSHR)
             MatrixSHR.r(q), MatrixSHR.p(q), MatrixSHR.Change_pct(q), NaN); %#ok<AGROW>
     end
     fig = plotMatrixGrid(S, B, R, Ph, stLabel, struct('models', {{'M0', 'M1', 'M2', 'M3'}}, 'slots', 1:4, ...
-        'titles', {{'Unadjusted', 'M0 + preoperative HG amplitude', 'M1 + age, sex, BMI', 'M2 + preoperative pain'}}, ...
+        'titles', {{'Unadjusted', 'M0 + age, sex, BMI', 'M1 + preoperative pain', 'M2 + preoperative HG amplitude'}}, ...
         'title', 'Scapulohumeral rhythm during arm raising', 'cbLabel', 'Change in SHR per degree (%)', ...
         'fmt', '%+.1f %%%s', 'n', N(1, :, 1)));
     exportArticle(fig, OutputFolder, srcFolder, 'Figure 6');
