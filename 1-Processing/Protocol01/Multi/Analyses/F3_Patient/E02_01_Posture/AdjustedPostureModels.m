@@ -3,9 +3,10 @@
 %                University of Geneva
 % Date       :   December 2026
 % -------------------------------------------------------------------------
-% Description:   Analyse de sensibilité de H2 (Figure 5) : régressions
-%                linéaires multiples de l'amplitude HG sur chaque posture
-%                PRE, ajustées comme l'article de F. Moissenet (2026) :
+% Description:   Analyse de sensibilité de H2 et H3 : régressions
+%                linéaires multiples de l'amplitude HG (H2, Figure 5) et
+%                du ln(SHR) (H3, Figure 6) sur chaque posture PRE,
+%                ajustées comme l'article de F. Moissenet (2026) :
 %                  M0  posture seule (Figure 5)
 %                  M1  + amplitude HG PRE de la même tâche (colonnes POST
 %                      seulement : en PRE c'est la variable expliquée)
@@ -21,14 +22,24 @@
 %                de Holm sur les associations de chaque modèle (16, 8 pour
 %                M1), comme la Figure 5. Contrôle dans la console : p de
 %                Holm avec erreurs types HC3 (conclusions modifiées).
-%                Pas de figure ; tableau dans la console (Table S3 du
-%                matériel supplémentaire).
+%                H3 (15.12.2026) : mêmes épaules que la Figure 6 (courbe
+%                de SHR jusqu'à 90 deg de HT, SHR > 0) avec les
+%                covariables, modèles M0, M2 et M3 seulement (pas de M1 :
+%                SHR PRE disponible chez 43 à 48 épaules en POST) ; B
+%                exprimé en % de variation du SHR par degré, 100 (exp(B) -
+%                1), avec IC 95 % ; Holm sur les 16 associations de chaque
+%                modèle.
+%                Tableaux dans la console (Tables S3 et S4 du matériel
+%                supplémentaire) ; figures tracées par PlotArticleFigures
+%                (Figures 5 et 6, une matrice par modèle).
 % -------------------------------------------------------------------------
 % Inputs  : DataFile (char) chemin vers Data_posture.xlsx (fichier du
 %           registre avec le domaine Patient et la douleur par tâche)
-% Outputs : Adj      (table) une ligne par modèle, posture et colonne :
+% Outputs : Adj      (table) H2, une ligne par modèle, posture et colonne :
 %                    modèle, posture, tâche, groupe, n, B, IC 95 %, r, p,
 %                    p de Holm, p de Holm HC3
+%           AdjSHR   (table) H3, mêmes colonnes avec la variation du SHR
+%                    (% par degré) et son IC 95 % à la place de B
 % -------------------------------------------------------------------------
 % Dependencies : PostureUtils, ReadPostureSheet
 % -------------------------------------------------------------------------
@@ -38,7 +49,7 @@
 % Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
 % -------------------------------------------------------------------------
 
-function Adj = AdjustedPostureModels(DataFile)
+function [Adj, AdjSHR] = AdjustedPostureModels(DataFile)
 
 U = PostureUtils;
 D = U.defs();
@@ -75,19 +86,67 @@ for c = 1:4
         end
     end
 end
-% Holm par modèle, sur toutes ses associations (16, 8 pour M1)
-for m = modeles
-    fam = find(strcmp(rows(:, 1), m{1}));
-    rows(fam, 11) = num2cell(U.holm(cell2mat(rows(fam, 10))));
-    rows(fam, 12) = num2cell(U.holm(cell2mat(rows(fam, 12))));
-end
-Adj = cell2table(rows, 'VariableNames', {'Model', 'Posture', 'Task', 'Group', 'n', 'B', 'B_CI95_low', ...
-    'B_CI95_high', 'r', 'p', 'p_Holm', 'p_Holm_HC3'});
+Adj = holmTable(rows, {'Model', 'Posture', 'Task', 'Group', 'n', 'B', 'B_CI95_low', 'B_CI95_high', ...
+    'r', 'p', 'p_Holm', 'p_Holm_HC3'}, U);
 fprintf(['\nModèles ajustés de H2 (amplitude HG ~ posture PRE ; M1 + amplitude HG PRE, M2 + âge, genre, IMC, ', ...
          'M3 + douleur PRE de la tâche) : B (deg/deg, IC 95 %%), r de Pearson (M0) ou partiel, p de Holm par modèle :\n']);
 disp(Adj);
 change = (Adj.p_Holm < 0.05) ~= (Adj.p_Holm_HC3 < 0.05);
 fprintf('Conclusions de Holm modifiées par HC3 : %d sur %d associations\n', nnz(change), height(Adj));
+
+% ---------- H3 : ln(SHR) ~ posture PRE, modèles M0, M2 et M3 ----------
+SHRFinMin = 87;   % deg : courbe de SHR jusqu'à 90 deg de HT, à une image près (Figure 6)
+pct = @(b) 100 * (exp(b) - 1);
+shrCols = {};
+for td = D.task
+    for g = 1:2
+        shrCols = [shrCols, {sprintf('%s_SHR_montee%s', td.key, D.grpSuffix{g}), ...
+                             sprintf('%s_SHR_fin%s', td.key, D.grpSuffix{g})}]; %#ok<AGROW>
+    end
+end
+manque = shrCols(~cellfun(@(c) U.hasCol(K, c), shrCols));
+if ~isempty(manque)
+    warning('AdjustedPostureModels:SHR', ['Modèles de H3 non calculés : colonnes absentes de Data_posture (%s). ', ...
+        'Ajouter le SHR (source SHR) au fichier du registre puis regénérer Data_posture.'], strjoin(manque, ', '));
+    AdjSHR = table();
+    return
+end
+rows = cell(0, 12);
+for c = 1:4
+    td = D.task(colTask(c)); g = colGrp(c);
+    shr = U.alignCol(K, sprintf('%s_SHR_montee%s', td.key, D.grpSuffix{g}), numP);
+    fin = U.alignCol(K, sprintf('%s_SHR_fin%s', td.key, D.grpSuffix{g}), numP);
+    eva = U.alignCol(C, sprintf('EVA_%s_Pre', td.key), numP);
+    covars = {zeros(numel(shr), 0), socio', [socio', eva(:)]};
+    v = fin >= SHRFinMin & shr > 0 & all(~isnan(X), 1) & all(~isnan([socio; eva]), 1);
+    y = log(shr(v))';
+    for m = 1:3
+        for k = 1:4
+            r = fitPosture(y, [X(k, v)', covars{m}(v, :)]);
+            rows(end + 1, :) = {modeles{m + (m > 1)}, stLabel{k}, td.label, grp{g}, r.n, pct(r.b), ...
+                pct(r.lo), pct(r.hi), r.r, r.p, NaN, r.pHC3}; %#ok<AGROW>
+        end
+    end
+end
+AdjSHR = holmTable(rows, {'Model', 'Posture', 'Task', 'Group', 'n', 'Change_pct', 'Change_pct_CI95_low', ...
+    'Change_pct_CI95_high', 'r', 'p', 'p_Holm', 'p_Holm_HC3'}, U);
+fprintf(['\nModèles ajustés de H3 (ln(SHR) ~ posture PRE ; M2 + âge, genre, IMC, M3 + douleur PRE de la tâche) : ', ...
+         'variation du SHR (%% par degré, IC 95 %%), r de Pearson (M0) ou partiel, p de Holm par modèle :\n']);
+disp(AdjSHR);
+change = (AdjSHR.p_Holm < 0.05) ~= (AdjSHR.p_Holm_HC3 < 0.05);
+fprintf('Conclusions de Holm modifiées par HC3 : %d sur %d associations\n', nnz(change), height(AdjSHR));
+end
+
+% =========================================================================
+% Holm par modèle, sur toutes ses associations (colonne 10 = p, 12 = p
+% HC3), puis table
+function T = holmTable(rows, names, U)
+for m = unique(rows(:, 1))'
+    fam = find(strcmp(rows(:, 1), m{1}));
+    rows(fam, 11) = num2cell(U.holm(cell2mat(rows(fam, 10))));
+    rows(fam, 12) = num2cell(U.holm(cell2mat(rows(fam, 12))));
+end
+T = cell2table(rows, 'VariableNames', names);
 end
 
 % =========================================================================

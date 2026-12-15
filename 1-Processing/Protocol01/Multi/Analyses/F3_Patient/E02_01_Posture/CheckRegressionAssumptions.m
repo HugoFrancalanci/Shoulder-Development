@@ -42,7 +42,7 @@ stCol = {'Inclinaison_thoracique_Pre_Calibration3', 'Protraction_scapulaire_Pre'
          'Rotation_mediale_scapulaire_Pre', 'Bascule_anterieure_scapulaire_Pre'};
 stLabel = {'Thoracic inclination', 'Protraction', 'Medial rotation', 'Anterior tilt'};
 X = cell2mat(cellfun(@(c) U.getCol(P, c), stCol(:), 'UniformOutput', false));   % 4 x n
-SHRFinMin = 87;   % même seuil que PlotArticleFigures (Fig8)
+SHRFinMin = 87;   % même seuil que AdjustedPostureModels (Figure 6)
 
 rows = cell(0, 14);
 % ---- H1 : décomposition de l'amplitude HG
@@ -99,8 +99,8 @@ function r = fitDiag(y, Z)
 y = y(:); v = ~isnan(y) & all(~isnan(Z), 2);
 y = y(v); A = [ones(numel(y), 1), Z(v, :)];
 n = numel(y); k = size(A, 2); df = n - k;
-AtAi = inv(A' * A); %#ok<MINV>
-B = AtAi * A' * y; e = y - A * B;
+AtAi = (A' * A) \ eye(k);
+B = A \ y; e = y - A * B;
 h = sum((A * AtAi) .* A, 2);                         % leviers
 s2 = e' * e / df;
 seO = sqrt(diag(s2 * AtAi));

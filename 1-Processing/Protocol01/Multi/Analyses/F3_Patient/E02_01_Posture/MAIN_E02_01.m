@@ -60,16 +60,15 @@ IllustrationInfo = PlotMeasureIllustrations(Folder, PatientSelection, DataFolder
 %% Figures de l'article
 % Format JSES, une par fichier, flexion et abduction ; toutes les
 % comparaisons sur l'amplitude (max moins min)
-[ArticleFigures, ThoracicShare, ThoracicDecomp, PostureMatrix, PostureMatrixSHR] = PlotArticleFigures(PostureDataFile, ArticleFigureFolder);
+% Figures 5 et 6 = modèles ajustés comme Moissenet (2026), M0 à M3 pour H2
+% (AdjustedModels) et M0, M2, M3 pour H3 (AdjustedModelsSHR), calculés par
+% AdjustedPostureModels ; Tables S3 et S4 du matériel supplémentaire
+[ArticleFigures, ThoracicShare, ThoracicDecomp, AdjustedModels, AdjustedModelsSHR] = ...
+    PlotArticleFigures(PostureDataFile, ArticleFigureFolder);
 
 %% Vérification des régressions de l'article (résidus, erreurs types HC3)
 % Mêmes échantillons que les figures ; Table S2 du matériel supplémentaire
 RegressionChecks = CheckRegressionAssumptions(PostureDataFile);
-
-%% Modèles ajustés de H2 (âge, genre, IMC, douleur, amplitude HG PRE)
-% Analyse de sensibilité de la Figure 5, modèles M0 à M3 comme Moissenet
-% (2026) ; Table S3 du matériel supplémentaire
-AdjustedModels = AdjustedPostureModels(PostureDataFile);
 
 % =========================================================================
 function toolboxFolder = resolveToolboxFolder()
