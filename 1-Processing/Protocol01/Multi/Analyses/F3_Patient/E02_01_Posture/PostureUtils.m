@@ -228,6 +228,20 @@ lo = interp1(1:nBoot, bm, 1 + 0.025 * (nBoot - 1));
 hi = interp1(1:nBoot, bm, 1 + 0.975 * (nBoot - 1));
 end
 
+% Test des rangs signés de Wilcoxon, bilatéral, sur des différences
+% appariées d : différences nulles écartées, rangs moyens des ex aequo,
+% approximation normale avec correction des ex aequo, sans correction de
+% continuité (comme scipy.stats.wilcoxon, method 'approx')
+function p = wilcoxonSigned(d)
+d = d(~isnan(d)); d = d(d ~= 0); d = d(:); n = numel(d);
+p = NaN;
+if n < 2, return; end
+W = sum(PostureUtils.rankTies(abs(d)) .* (d > 0));
+[~, ~, j] = unique(abs(d)); t = accumarray(j, 1);
+V = n * (n + 1) * (2 * n + 1) / 24 - sum(t.^3 - t) / 48;
+p = erfc(abs(W - n * (n + 1) / 4) / sqrt(2 * V));
+end
+
 % Texte "p..." prêt à afficher : 'p=0.040', 'p<0.001' ou 'p=NA'
 function s = fmtP(p)
 if isnan(p),       s = 'p=NA';

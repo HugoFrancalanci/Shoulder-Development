@@ -59,11 +59,12 @@ IllustrationInfo = PlotMeasureIllustrations(Folder, PatientSelection, DataFolder
 
 %% Figures de l'article
 % Format JSES, une par fichier, flexion et abduction ; toutes les
-% comparaisons sur l'amplitude (max moins min)
+% comparaisons sur l'amplitude (max moins min) ; Figure 3 = comparaison
+% appariée PRE / POST (table PairedChanges)
 % Figures 5 et 6 = modèles ajustés comme Moissenet (2026), M0 à M3 pour H2
 % (AdjustedModels) et pour H3 (AdjustedModelsSHR), calculés par
 % AdjustedPostureModels ; Tables S3 et S4 du matériel supplémentaire
-[ArticleFigures, ThoracicShare, ThoracicDecomp, AdjustedModels, AdjustedModelsSHR] = ...
+[ArticleFigures, ThoracicShare, ThoracicDecomp, AdjustedModels, AdjustedModelsSHR, PairedChanges] = ...
     PlotArticleFigures(PostureDataFile, ArticleFigureFolder);
 
 %% Vérification des régressions de l'article (résidus, erreurs types HC3)

@@ -12,11 +12,17 @@
 %                utilisé dans les figures). Numérotation du manuscrit
 %                (10.12.2026, les Figures 1 et 2 sont les illustrations
 %                des méthodes, faites dans Inkscape) :
-%                  Figure 3 (H1) : part du thorax dans l'amplitude HG
-%                        (amplitude du thorax / amplitude HG x 100, par
-%                        patient ; médiane et IC 95 % bootstrap), PRE et
-%                        POST ; A flexion, B abduction ; tableau dans la
-%                        console (pas d'Excel)
+%                  Figure 3 (H1) : comparaison appariée PRE / POST
+%                        (15.12.2026, demande des tuteurs) : boîtes PRE et
+%                        POST reliées épaule par épaule, différence médiane
+%                        POST - PRE [IC 95 % bootstrap] et p de Wilcoxon
+%                        (rangs signés) au-dessus de chaque paire ; A
+%                        amplitude HG, B amplitude du thorax (flexion /
+%                        extension, inclinaison latérale), C part du thorax
+%                        dans l'amplitude HG (amplitude du thorax /
+%                        amplitude HG x 100, indicatif) ; flexion et
+%                        abduction ; tableaux Share (médiane et IC 95 % par
+%                        groupe) et Paired dans la console (pas d'Excel)
 %                  Figure 4 (H1) : contribution du thorax à l'amplitude HG
 %                        à épaule égale : régression HG ~ HT + thorax
 %                        flexion / extension + thorax inclinaison latérale ;
@@ -87,6 +93,11 @@
 %                         de AdjustedPostureModels) : modèle, posture,
 %                         tâche, groupe, n, variation du SHR en % par degré
 %                         avec IC 95 %, r, p, p de Holm, p de Holm HC3
+%           Paired        (struct array) comparaison appariée (Figure 3,
+%                         et SHR des épaules analysées avant et après) :
+%                         variable, tâche, composante, n, médianes PRE et
+%                         POST, différence médiane POST - PRE avec IC 95 %,
+%                         p de Wilcoxon
 % -------------------------------------------------------------------------
 % Dependencies : PostureUtils, AdjustedPostureModels
 % -------------------------------------------------------------------------
@@ -96,7 +107,7 @@
 % Creative Commons, PO Box 1866, Mountain View, CA 94042, USA.
 % -------------------------------------------------------------------------
 
-function [Info, Share, Decomp, Matrix, MatrixSHR] = PlotArticleFigures(DataFile, OutputFolder)
+function [Info, Share, Decomp, Matrix, MatrixSHR, Paired] = PlotArticleFigures(DataFile, OutputFolder)
 
 srcFolder   = fullfile(OutputFolder, 'Sources');   % PDF et SVG des figures de l'article
 otherFolder = fullfile(srcFolder, 'Other');        % figures hors article (présentations)
@@ -123,10 +134,9 @@ Decomp = struct('Task', {}, 'Group', {}, 'n', {}, 'R2_shoulder', {}, 'R2_shoulde
     'b_shoulder', {}, 'b_FlexExt', {}, 'b_FlexExt_CI95_low', {}, 'b_FlexExt_CI95_high', {}, 'p_FlexExt', {}, ...
     'b_Lat', {}, 'b_Lat_CI95_low', {}, 'b_Lat_CI95_high', {}, 'p_Lat', {});
 sag = cell(1, 2); lat = sag; hg = sag; ht = sag;
+ampTask = cell(numel(D.task), 3);   % amplitudes HG, thorax flexion / extension, inclinaison latérale (Figure 3)
 
-% Figures à deux panneaux (A flexion, B abduction)
-figShare   = newFig(S, 17, 7);
-tlShare    = tiledlayout(figShare, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+% Figure à deux panneaux (A flexion, B abduction)
 figContrib = newFig(S, 17, 7.5);
 tlContrib  = tiledlayout(figContrib, 1, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
@@ -148,6 +158,7 @@ for td = D.task
     end
     hgLabel = sprintf('HG elevation amplitude, %s (deg)', td.label);
     vars = {sag, lat}; varName = {'Flexion and extension', 'Lateral tilt'};
+    ampTask(it, :) = {hg, sag, lat};
 
     % ---------- Hors article : amplitude du thorax, PRE et POST ----------
     fig = newFig(S, 8.5, 7);
@@ -172,14 +183,11 @@ for td = D.task
     styleAxes(ax, S);
     exportOther(fig, otherFolder, ['ThoracicAmplitude_' td.label]);
 
-    % ---------- Figure 3 : part du thorax dans l'amplitude HG, PRE et POST ----------
-    % Amplitude du thorax / amplitude HG x 100, par patient (indicatif : le
+    % ---------- Part du thorax dans l'amplitude HG, PRE et POST (texte 3.1) ----------
+    % Amplitude du thorax / amplitude HG x 100, par épaule (indicatif : le
     % maximum du thorax ne tombe pas forcément au même instant que celui du
-    % bras). Point = médiane, barre = IC 95 % de la médiane (bootstrap, 2000
-    % tirages). Axe borné à 100 % (affichage seulement) : les rapports
-    % au-delà (amplitude HG très faible) sont comptés en haut de la colonne.
-    ax = nexttile(tlShare, it); hold(ax, 'on');
-    rng(1);
+    % bras). Médiane et IC 95 % (bootstrap, 2000 tirages) ; figure appariée
+    % après la boucle (Figure 3C).
     for iv = 1:2
         for g = 1:2
             sh = 100 * vars{iv}{g} ./ hg{g};
@@ -187,28 +195,11 @@ for td = D.task
             y = sh(~isnan(sh));
             q = quartiles(y);
             [m, lo, hi] = U.bootMedianCI(y, 2000);
-            x0 = iv + (g - 1.5) * 0.36;
-            scatter(ax, x0 + (rand(size(y)) - 0.5) * 0.22, y, 8, S.col(g, :), 'filled', 'MarkerFaceAlpha', 0.35, ...
-                'HandleVisibility', 'off');
-            errorbar(ax, x0, m, m - lo, hi - m, 'o', 'Color', S.col(g, :) * 0.6, 'MarkerFaceColor', S.col(g, :), ...
-                'MarkerSize', 5, 'LineWidth', 1.2, 'CapSize', 6, 'HandleVisibility', 'off');
-            if any(y > 100)
-                text(ax, x0, 99, sprintf('%d > 100', sum(y > 100)), 'HorizontalAlignment', 'center', ...
-                    'VerticalAlignment', 'top', 'FontName', S.font, 'FontSize', S.size - 1);
-            end
             Share(end + 1) = struct('Task', td.label, 'Component', varName{iv}, 'Group', S.grp{g}, 'n', numel(y), ...
                 'Median', m, 'CI95_low', lo, 'CI95_high', hi, 'Q1', q(1), 'Q3', q(2), ...
                 'Pct_gt25', 100 * mean(y > 25)); %#ok<AGROW>
         end
     end
-    set(ax, 'XTick', 1:2, 'XTickLabel', varName, 'XLim', [0.4 2.6]);
-    ylim(ax, [0 100]);
-    if it == 1
-        legendGroups(ax, S);
-        ylabel(ax, 'Thoracic share of HG elevation amplitude (%)');
-    end
-    panelTitle(ax, S, it, nom);
-    styleAxes(ax, S);
 
     % ---------- Hors article : amplitude du thorax x amplitude HG ----------
     fig = newFig(S, 8.5, 7.5);
@@ -280,8 +271,107 @@ for td = D.task
         exportOther(fig, otherFolder, nomFig);
     end
 end
-exportArticle(figShare, OutputFolder, srcFolder, 'Figure 3');
 exportArticle(figContrib, OutputFolder, srcFolder, 'Figure 4');
+
+% ---------- Figure 3 : amplitudes et part du thorax, PRE et POST appariés ----------
+% Épaules ayant la valeur avant et après l'opération. Boîtes PRE et POST
+% (médiane, Q1 à Q3, moustaches jusqu'à 1.5 écart interquartile) reliées
+% épaule par épaule ; au-dessus de chaque paire, différence médiane POST -
+% PRE [IC 95 % bootstrap, 2000 tirages] et p du test des rangs signés de
+% Wilcoxon. A amplitude HG, B amplitude du thorax (flexion / extension et
+% inclinaison latérale), C part du thorax dans l'amplitude HG (indicatif,
+% axe borné à 100 %, rapports au-delà comptés en haut). Table Paired dans la
+% console, avec le SHR des épaules analysées avant et après (non tracé).
+SHRFinMin = 87;   % même seuil que AdjustedPostureModels (Figure 6)
+Paired = struct('Variable', {}, 'Task', {}, 'Component', {}, 'n', {}, 'Median_PRE', {}, 'Median_POST', {}, ...
+    'Median_diff', {}, 'CI95_low', {}, 'CI95_high', {}, 'p_Wilcoxon', {});
+taskName = cellfun(@(t) [upper(t(1)), t(2:end)], {D.task.label}, 'UniformOutput', false);
+compName = {'Flexion and\newlineextension', 'Lateral\newlinetilt'};
+pairs = struct('ax', {}, 'x', {}, 'v', {}, 'var', {}, 'task', {}, 'comp', {});   % v = {PRE, POST}
+for it = 1:numel(D.task)
+    [hgT, sagT, latT] = ampTask{it, :};
+    pairs(end + 1) = struct('ax', 1, 'x', it, 'v', {hgT}, 'var', 'HG elevation amplitude', ...
+        'task', D.task(it).label, 'comp', ''); %#ok<AGROW>
+    thx = {sagT, latT};
+    for iv = 1:2
+        xc = iv + 2.5 * (it - 1);                      % flexion : 1 et 2, abduction : 3.5 et 4.5
+        comp = strrep(compName{iv}, '\newline', ' ');
+        pairs(end + 1) = struct('ax', 2, 'x', xc, 'v', thx(iv), 'var', 'Thoracic amplitude', ...
+            'task', D.task(it).label, 'comp', comp); %#ok<AGROW>
+        sh = {shareOf(thx{iv}{1}, hgT{1}), shareOf(thx{iv}{2}, hgT{2})};
+        pairs(end + 1) = struct('ax', 3, 'x', xc, 'v', {sh}, 'var', 'Thoracic share', ...
+            'task', D.task(it).label, 'comp', comp); %#ok<AGROW>
+    end
+end
+W = 9.3; H = 4.4; yB = 1.55; yT = yB + H + 3.3;   % cm ; A et B en haut, C en bas à droite
+pos = [1.45 yT 4.1 H; 7.45 yT W H; 7.45 yB W H];
+figPaired = newFig(S, 17, yT + H + 1.95);
+axs = gobjects(1, 3);
+for a = 1:3
+    axs(a) = axes(figPaired, 'Units', 'centimeters', 'Position', pos(a, :)); hold(axs(a), 'on');
+end
+yMax = [180, 50, 100];
+for q = 1:numel(pairs)
+    pr = pairs(q); ax = axs(pr.ax);
+    pre = pr.v{1}(:); post = pr.v{2}(:);
+    ok = ~isnan(pre) & ~isnan(post) & isfinite(pre) & isfinite(post);
+    d = post(ok) - pre(ok);
+    [md, lo, hi] = U.bootMedianCI(d, 2000);
+    p = U.wilcoxonSigned(d);
+    Paired(end + 1) = struct('Variable', pr.var, 'Task', pr.task, 'Component', pr.comp, 'n', nnz(ok), ...
+        'Median_PRE', median(pre(ok)), 'Median_POST', median(post(ok)), 'Median_diff', md, ...
+        'CI95_low', lo, 'CI95_high', hi, 'p_Wilcoxon', p); %#ok<AGROW>
+    drawPaired(ax, S, pr.x, pre(ok), post(ok), yMax(pr.ax));
+    text(ax, pr.x, yMax(pr.ax) * 1.03, signeMoins({sprintf('%s %+.1f', char(916), md), ...
+        sprintf('[%.1f; %.1f]', lo, hi), fmtPen(p)}), 'HorizontalAlignment', 'center', ...
+        'VerticalAlignment', 'bottom', 'FontSize', S.size - 1, 'Clipping', 'off');
+end
+% SHR des épaules analysées avant et après (texte 3.3, non tracé)
+for td = D.task
+    shr = cell(1, 2);
+    for g = 1:2
+        shr{g} = U.alignCol(K, sprintf('%s_SHR_montee%s', td.key, D.grpSuffix{g}), numP);
+        fin = U.alignCol(K, sprintf('%s_SHR_fin%s', td.key, D.grpSuffix{g}), numP);
+        shr{g}(~(fin >= SHRFinMin & shr{g} > 0)) = NaN;
+    end
+    ok = ~isnan(shr{1}) & ~isnan(shr{2});
+    d = shr{2}(ok) - shr{1}(ok);
+    [md, lo, hi] = U.bootMedianCI(d, 2000);
+    Paired(end + 1) = struct('Variable', 'SHR', 'Task', td.label, 'Component', '', 'n', nnz(ok), ...
+        'Median_PRE', median(shr{1}(ok)), 'Median_POST', median(shr{2}(ok)), 'Median_diff', md, ...
+        'CI95_low', lo, 'CI95_high', hi, 'p_Wilcoxon', U.wilcoxonSigned(d)); %#ok<AGROW>
+end
+titles = {'HG elevation amplitude', 'Thoracic amplitude', 'Thoracic share of HG elevation amplitude'};
+yLab = {'Amplitude (deg)', 'Amplitude (deg)', 'Share (%)'};
+for a = 1:3
+    ax = axs(a);
+    if a == 1
+        set(ax, 'XTick', 1:2, 'XTickLabel', taskName, 'XLim', [0.4 2.6], 'YTick', 0:30:180);
+    else
+        set(ax, 'XTick', [1 2 3.5 4.5], 'XTickLabel', [compName, compName], 'XLim', [0.4 5.1], ...
+            'TickLabelInterpreter', 'tex');
+        for it = 1:2
+            text(ax, 1.5 + 2.5 * (it - 1), -0.25 * yMax(a), taskName{it}, 'HorizontalAlignment', 'center', ...
+                'FontWeight', 'bold', 'Clipping', 'off');
+        end
+        plot(ax, [2.75 2.75], [0 yMax(a)], ':', 'Color', [0.6 0.6 0.6], 'LineWidth', 0.5, 'HandleVisibility', 'off');
+    end
+    ylim(ax, [0 yMax(a)]); ylabel(ax, yLab{a});
+    title(ax, sprintf('\\bf%s\\rm   %s', char('A' + a - 1), titles{a}), 'FontWeight', 'normal', ...
+        'FontSize', S.size + 1, 'Interpreter', 'tex', 'Units', 'normalized', 'Position', [0 1.3 0], ...
+        'HorizontalAlignment', 'left');
+    styleAxes(ax, S);
+end
+% Légende sous le panneau A
+axL = axes(figPaired, 'Units', 'centimeters', 'Position', [1.45 yB 4.1 H], 'Visible', 'off'); hold(axL, 'on');
+h = gobjects(1, 3); grpName = {'Before rTSA', 'After rTSA'};
+for g = 1:2
+    h(g) = patch(axL, NaN, NaN, S.col(g, :), 'FaceAlpha', 0.25, 'EdgeColor', S.col(g, :) * 0.8, ...
+        'DisplayName', grpName{g});
+end
+h(3) = plot(axL, NaN, NaN, '-', 'Color', [0.55 0.55 0.55], 'DisplayName', 'Same shoulder');
+legend(axL, h, 'Location', 'west', 'Box', 'off', 'FontSize', S.size);
+exportArticle(figPaired, OutputFolder, srcFolder, 'Figure 3');
 
 % ---------- Figures 5 et 6 : matrices posture PRE x amplitude HG et SHR ----------
 % Format de la Fig. 4 de Moissenet et al. (15.12.2026) : une matrice par
@@ -332,6 +422,9 @@ end
 disp(['Figures de l''article écrites dans : ', OutputFolder]);
 fprintf('\nPart du thorax dans l''amplitude HG (%%, médiane, IC 95 %% bootstrap, Q1, Q3, %% > 25 %%) :\n');
 disp(struct2table(Share));
+fprintf(['\nComparaison appariée PRE / POST (Figure 3, épaules ayant les deux valeurs ; SHR non tracé) : ', ...
+         'médianes, différence médiane POST - PRE [IC 95 %% bootstrap], p de Wilcoxon (rangs signés) :\n']);
+disp(struct2table(Paired));
 fprintf(['\nDécomposition de l''amplitude HG : HG ~ épaule (HT) + thorax flexion / extension + thorax ', ...
          'inclinaison latérale (coefficients en degrés HG par degré, IC 95 %%) :\n']);
 disp(struct2table(Decomp));
@@ -340,6 +433,43 @@ end
 % =========================================================================
 %  OUTILS DE FIGURE
 % =========================================================================
+% Part du thorax dans l'amplitude HG (%), NaN si l'amplitude HG est nulle
+function s = shareOf(a, h)
+s = 100 * a ./ h;
+s(~(h > 0)) = NaN;
+end
+
+% Paire PRE / POST à l'abscisse x : lignes grises reliant chaque épaule,
+% points, puis boîtes (médiane, Q1 à Q3, moustaches jusqu'à la dernière
+% valeur à 1.5 écart interquartile, sans marqueur d'extrêmes, les points
+% étant tous montrés). yMax : haut de l'axe (valeurs au-delà comptées)
+function drawPaired(ax, S, x, pre, post, yMax)
+dx = 0.2; w = 0.11;
+xs = x + [-dx dx];
+rs = RandStream('mt19937ar', 'Seed', 1);
+xj = xs + (rand(rs, numel(pre), 2) - 0.5) * 0.08;   % léger décalage horizontal des points
+patch(ax, 'XData', xj', 'YData', [pre(:)'; post(:)'], 'FaceColor', 'none', ...
+    'EdgeColor', [0.35 0.35 0.35], 'EdgeAlpha', 0.12, 'LineWidth', 0.3, 'HandleVisibility', 'off');
+vals = {pre, post};
+for g = 1:2
+    v = vals{g}(:);
+    scatter(ax, xj(:, g), v, 4, S.col(g, :), 'filled', 'MarkerFaceAlpha', 0.3, ...
+        'HandleVisibility', 'off');
+    q = quartiles(v); m = median(v); iqr = q(2) - q(1);
+    wl = min(v(v >= q(1) - 1.5 * iqr)); wh = max(v(v <= q(2) + 1.5 * iqr));
+    c = S.col(g, :);
+    plot(ax, [xs(g) xs(g)], [wl q(1)], '-', [xs(g) xs(g)], [q(2) min(wh, yMax)], '-', 'Color', c * 0.8, ...
+        'LineWidth', 0.8, 'HandleVisibility', 'off');
+    patch(ax, xs(g) + w * [-1 1 1 -1], [q(1) q(1) q(2) q(2)], c, 'FaceAlpha', 0.25, 'EdgeColor', c * 0.8, ...
+        'LineWidth', 0.9, 'HandleVisibility', 'off');
+    plot(ax, xs(g) + w * [-1 1], [m m], '-', 'Color', c * 0.6, 'LineWidth', 1.8, 'HandleVisibility', 'off');
+    if any(v > yMax)
+        text(ax, xs(g), yMax * 0.99, sprintf('%d > %d', sum(v > yMax), yMax), 'HorizontalAlignment', 'center', ...
+            'VerticalAlignment', 'top', 'FontSize', S.size - 2);
+    end
+end
+end
+
 function fig = newFig(S, wCm, hCm)
 fig = figure('Color', 'w', 'Units', 'centimeters', 'Position', [2 2 wCm hCm]);
 if exist('theme', 'file'), theme(fig, 'light'); end   % R2025a+ : thème sombre par défaut
