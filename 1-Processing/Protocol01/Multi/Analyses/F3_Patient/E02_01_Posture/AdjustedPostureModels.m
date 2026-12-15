@@ -9,7 +9,7 @@
 %                ajustées comme l'article de F. Moissenet (2026) :
 %                  M0  posture seule (Figure 5)
 %                  M1  + amplitude HG PRE de la même tâche (colonnes POST
-%                      seulement : en PRE c'est la variable expliquée)
+%                      seulement : en PRE c'est la variable expliquée de H2)
 %                  M2  M1 + âge, genre, IMC (séance PRE)
 %                  M3  M2 + douleur PRE de la tâche (EVA)
 %                Mêmes postures et mêmes colonnes que la Figure 5 (4 postures
@@ -24,11 +24,11 @@
 %                Holm avec erreurs types HC3 (conclusions modifiées).
 %                H3 (15.12.2026) : mêmes épaules que la Figure 6 (courbe
 %                de SHR jusqu'à 90 deg de HT, SHR > 0) avec les
-%                covariables, modèles M0, M2 et M3 seulement (pas de M1 :
-%                SHR PRE disponible chez 43 à 48 épaules en POST) ; B
-%                exprimé en % de variation du SHR par degré, 100 (exp(B) -
-%                1), avec IC 95 % ; Holm sur les 16 associations de chaque
-%                modèle.
+%                covariables, mêmes modèles M0 à M3 que H2 (M1 = amplitude
+%                HG PRE et non SHR PRE, disponible chez 48 et 43 épaules
+%                POST seulement) ; B exprimé en % de variation du SHR par
+%                degré, 100 (exp(B) - 1), avec IC 95 % ; Holm sur les
+%                associations de chaque modèle (16, 8 pour M1).
 %                Tableaux dans la console (Tables S3 et S4 du matériel
 %                supplémentaire) ; figures tracées par PlotArticleFigures
 %                (Figures 5 et 6, une matrice par modèle).
@@ -72,11 +72,8 @@ for c = 1:4
     y     = U.alignCol(K, sprintf('%s_ROM_Humerogravitaire%s', td.key, D.grpSuffix{g}), numP);
     hgPre = U.alignCol(K, sprintf('%s_ROM_Humerogravitaire_Pre', td.key), numP);
     eva   = U.alignCol(C, sprintf('EVA_%s_Pre', td.key), numP);
-    % Covariables de chaque modèle (colonnes), cumulées comme chez Moissenet
-    if g == 2, base = hgPre(:); else, base = zeros(numel(y), 0); end
-    covars = {zeros(numel(y), 0), base, [base, socio'], [base, socio', eva(:)]};
-    v = ~isnan(y) & all(~isnan(X), 1) & all(~isnan([socio; eva]), 1);
-    if g == 2, v = v & ~isnan(hgPre); end
+    [covars, ok] = modelCovars(g, hgPre, socio, eva);
+    v = ~isnan(y) & all(~isnan(X), 1) & ok;
     for m = 1:4
         if m == 2 && g == 1, continue; end   % M1 sans objet en PRE
         for k = 1:4
@@ -94,7 +91,7 @@ disp(Adj);
 change = (Adj.p_Holm < 0.05) ~= (Adj.p_Holm_HC3 < 0.05);
 fprintf('Conclusions de Holm modifiées par HC3 : %d sur %d associations\n', nnz(change), height(Adj));
 
-% ---------- H3 : ln(SHR) ~ posture PRE, modèles M0, M2 et M3 ----------
+% ---------- H3 : ln(SHR) ~ posture PRE, modèles M0 à M3 ----------
 SHRFinMin = 87;   % deg : courbe de SHR jusqu'à 90 deg de HT, à une image près (Figure 6)
 pct = @(b) 100 * (exp(b) - 1);
 shrCols = {};
@@ -116,21 +113,24 @@ for c = 1:4
     td = D.task(colTask(c)); g = colGrp(c);
     shr = U.alignCol(K, sprintf('%s_SHR_montee%s', td.key, D.grpSuffix{g}), numP);
     fin = U.alignCol(K, sprintf('%s_SHR_fin%s', td.key, D.grpSuffix{g}), numP);
+    hgPre = U.alignCol(K, sprintf('%s_ROM_Humerogravitaire_Pre', td.key), numP);
     eva = U.alignCol(C, sprintf('EVA_%s_Pre', td.key), numP);
-    covars = {zeros(numel(shr), 0), socio', [socio', eva(:)]};
-    v = fin >= SHRFinMin & shr > 0 & all(~isnan(X), 1) & all(~isnan([socio; eva]), 1);
+    [covars, ok] = modelCovars(g, hgPre, socio, eva);   % mêmes covariables que H2
+    v = fin >= SHRFinMin & shr > 0 & all(~isnan(X), 1) & ok;
     y = log(shr(v))';
-    for m = 1:3
+    for m = 1:4
+        if m == 2 && g == 1, continue; end   % M1 en POST seulement, comme H2
         for k = 1:4
             r = fitPosture(y, [X(k, v)', covars{m}(v, :)]);
-            rows(end + 1, :) = {modeles{m + (m > 1)}, stLabel{k}, td.label, grp{g}, r.n, pct(r.b), ...
+            rows(end + 1, :) = {modeles{m}, stLabel{k}, td.label, grp{g}, r.n, pct(r.b), ...
                 pct(r.lo), pct(r.hi), r.r, r.p, NaN, r.pHC3}; %#ok<AGROW>
         end
     end
 end
 AdjSHR = holmTable(rows, {'Model', 'Posture', 'Task', 'Group', 'n', 'Change_pct', 'Change_pct_CI95_low', ...
     'Change_pct_CI95_high', 'r', 'p', 'p_Holm', 'p_Holm_HC3'}, U);
-fprintf(['\nModèles ajustés de H3 (ln(SHR) ~ posture PRE ; M2 + âge, genre, IMC, M3 + douleur PRE de la tâche) : ', ...
+fprintf(['\nModèles ajustés de H3 (ln(SHR) ~ posture PRE ; M1 + amplitude HG PRE, M2 + âge, genre, IMC, ', ...
+         'M3 + douleur PRE de la tâche) : ', ...
          'variation du SHR (%% par degré, IC 95 %%), r de Pearson (M0) ou partiel, p de Holm par modèle :\n']);
 disp(AdjSHR);
 change = (AdjSHR.p_Holm < 0.05) ~= (AdjSHR.p_Holm_HC3 < 0.05);
@@ -138,6 +138,17 @@ fprintf('Conclusions de Holm modifiées par HC3 : %d sur %d associations\n', nnz
 end
 
 % =========================================================================
+% Covariables de M0 à M3 (colonnes), cumulées comme chez Moissenet : M1 +
+% amplitude HG PRE de la même tâche (colonnes POST seulement, g = 2), M2 +
+% âge, genre, IMC, M3 + douleur PRE de la tâche ; ok = épaules ayant toutes
+% ces covariables
+function [covars, ok] = modelCovars(g, hgPre, socio, eva)
+n = numel(hgPre);
+if g == 2, base = hgPre(:); else, base = zeros(n, 0); end
+covars = {zeros(n, 0), base, [base, socio'], [base, socio', eva(:)]};
+ok = all(~isnan([socio; eva]), 1) & (g == 1 | ~isnan(hgPre));
+end
+
 % Holm par modèle, sur toutes ses associations (colonne 10 = p, 12 = p
 % HC3), puis table
 function T = holmTable(rows, names, U)

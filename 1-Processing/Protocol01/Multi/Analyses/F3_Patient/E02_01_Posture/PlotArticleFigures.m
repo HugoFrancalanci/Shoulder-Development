@@ -45,19 +45,19 @@
 %                  Figure 6 (H3) : matrices posture PRE x rythme
 %                        scapulohuméral (SHR de Robert-Lachaine en montée,
 %                        moyenne de la courbe GH / ST entre 30 et 90 deg de
-%                        HT, source SHR du registre) des modèles M0, M2 et
-%                        M3 de AdjustedPostureModels, aux places de la
-%                        Figure 5 (case de M1 vide : pas de M1 pour le SHR,
-%                        15.12.2026) ; mêmes lignes et colonnes ; épaules
+%                        HT, source SHR du registre) des modèles M0 à M3
+%                        de AdjustedPostureModels, comme la Figure 5 (M1 =
+%                        amplitude HG PRE, POST seulement, 15.12.2026) ;
+%                        mêmes lignes et colonnes ; épaules
 %                        dont la courbe va jusqu'à 90 deg de HT dans la
 %                        tâche et l'examen de la colonne
 %                        (HT_fin_montee_30_90 >= 87 deg, à une image du
 %                        cycle près ; SHR = 0 exclu) ; régression de
 %                        ln(SHR) sur la posture, case = variation du SHR en
 %                        % par degré de posture, 100 (exp(B) - 1), et r de
-%                        Pearson (M0) ou partiel ; Holm sur les 16
-%                        associations de chaque modèle, séparé de la Figure
-%                        5 ; n sous chaque colonne
+%                        Pearson (M0) ou partiel ; Holm sur les
+%                        associations de chaque modèle (16, 8 pour M1),
+%                        séparé de la Figure 5 ; n sous chaque colonne
 %                Hors article (dossier Sources\Other, pour les
 %                présentations) : amplitude du thorax PRE et POST,
 %                amplitude du thorax x amplitude HG, inclinaison debout PRE
@@ -83,7 +83,7 @@
 %                         AdjustedPostureModels) : modèle, posture, tâche,
 %                         groupe, n, B, IC 95 %, r, p, p de Holm, p de
 %                         Holm HC3
-%           MatrixSHR     (table) modèles M0, M2 et M3 (Figure 6, sortie
+%           MatrixSHR     (table) modèles M0 à M3 (Figure 6, sortie
 %                         de AdjustedPostureModels) : modèle, posture,
 %                         tâche, groupe, n, variation du SHR en % par degré
 %                         avec IC 95 %, r, p, p de Holm, p de Holm HC3
@@ -289,12 +289,11 @@ exportArticle(figContrib, OutputFolder, srcFolder, 'Figure 4');
 % ajusté (régression simple), M1 + amplitude HG PRE de la même tâche
 % (colonnes POST seulement, NA en PRE), M2 + âge, genre, IMC, M3 + douleur
 % PRE de la tâche. Figure 6 (H3, ln(SHR) sur les épaules dont la courbe va
-% jusqu'à 90 deg de HT, voir AdjustedPostureModels) : M0, M2 et M3 aux
-% places de la Figure 5, case de M1 vide. Case = pente B (deg/deg) ou
-% variation du SHR (% par degré), couleur sur une échelle commune aux
-% matrices de la figure, et r de Pearson (M0) ou partiel ; étoiles = p de
-% Holm sur les associations de chaque modèle. Échantillon commun aux
-% modèles dans chaque colonne.
+% jusqu'à 90 deg de HT, voir AdjustedPostureModels) : mêmes modèles. Case =
+% pente B (deg/deg) ou variation du SHR (% par degré), couleur sur une
+% échelle commune aux matrices de la figure, et r de Pearson (M0) ou
+% partiel ; étoiles = p de Holm sur les associations de chaque modèle.
+% Échantillon commun aux modèles dans chaque colonne.
 stCol = {'Inclinaison_thoracique_Pre_Calibration3', 'Protraction_scapulaire_Pre', ...
          'Rotation_mediale_scapulaire_Pre', 'Bascule_anterieure_scapulaire_Pre'};
 stLabel = {'Standing thoracic inclination', 'Protraction', 'Medial rotation', 'Anterior tilt'};
@@ -319,13 +318,13 @@ if ~isempty(Matrix)
     exportArticle(fig, OutputFolder, srcFolder, 'Figure 5');
 end
 if ~isempty(MatrixSHR)
-    [B, R, Ph, N] = modelArrays(MatrixSHR, 'Change_pct', {'M0', 'M2', 'M3'}, stLabel, colKey);
+    [B, R, Ph, N] = modelArrays(MatrixSHR, 'Change_pct', {'M0', 'M1', 'M2', 'M3'}, stLabel, colKey);
     for q = find(strcmp(MatrixSHR.Model, 'M0'))'
         Info(end + 1) = row('Figure 6', MatrixSHR.Posture{q}, MatrixSHR.Task{q}, MatrixSHR.Group{q}, MatrixSHR.n(q), ...
             MatrixSHR.r(q), MatrixSHR.p(q), MatrixSHR.Change_pct(q), NaN); %#ok<AGROW>
     end
-    fig = plotMatrixGrid(S, B, R, Ph, stLabel, struct('models', {{'M0', 'M2', 'M3'}}, 'slots', [1 3 4], ...
-        'titles', {{'Unadjusted', 'M0 + age, sex, BMI', 'M2 + preoperative pain'}}, ...
+    fig = plotMatrixGrid(S, B, R, Ph, stLabel, struct('models', {{'M0', 'M1', 'M2', 'M3'}}, 'slots', 1:4, ...
+        'titles', {{'Unadjusted', 'M0 + preoperative HG amplitude', 'M1 + age, sex, BMI', 'M2 + preoperative pain'}}, ...
         'title', 'Scapulohumeral rhythm during arm raising', 'cbLabel', 'Change in SHR per degree (%)', ...
         'fmt', '%+.1f %%%s', 'n', N(1, :, 1)));
     exportArticle(fig, OutputFolder, srcFolder, 'Figure 6');
